@@ -238,6 +238,26 @@ describe('CreateFieldUseCase', () => {
       expect(field.value).toEqual({ kind: 'PEOPLE', people: [] })
     })
 
+    it('creates a people Field already in Highlight too', async () => {
+      const { field } = await createField.execute({
+        actor: ANA,
+        eventId: arranged.eventId,
+        itemId: arranged.itemId,
+        kind: 'PEOPLE',
+        name: 'Carro 1 - EC',
+        people: [],
+        highlight: true,
+      })
+
+      expect(field.highlight).toBe(true)
+      expect(arranged.deps.changeLog.ofEvent(arranged.eventId)).toEqual([
+        expect.objectContaining({
+          attribute: 'field',
+          after: expect.objectContaining({ highlight: true }),
+        }),
+      ])
+    })
+
     it('puts a loose name among the Users, in the order given, shown with the name only', async () => {
       const { field, shown } = await createPeople([
         { userId: MATIAS_ID },

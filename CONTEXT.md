@@ -90,7 +90,7 @@ Os Event items sem data de um Event, que valem para ele inteiro (ex.: "Figurino"
 _Avoid_: orientações, avisos, observações
 
 **Change** (alteração):
-Um passo registrado num Event ou Event item: quem mudou, quando, o antes e o depois (ex.: "Bruno mudou a hora da Passagem de som de 15h para 16h"). Mudar a ordem dos Fields ou das fotos, o Highlight ou o Item lead também é uma Change, mas só a produção a vê.
+Um passo registrado num Event ou Event item: quem mudou, quando, o antes e o depois (ex.: "Bruno mudou a hora da Passagem de som de 15h para 16h"). Mudar a ordem dos Fields ou das fotos, o Highlight ou o Item lead também é uma Change, mas só a produção a vê. Um Field que já nasce em Highlight não muda o Highlight: a criação é uma Change só, que quem o item alcança vê, com o Highlight no depois.
 _Avoid_: edição, log, auditoria
 
 **Change log** (histórico de alterações):

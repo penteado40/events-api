@@ -190,6 +190,8 @@ export interface NewFieldProps {
   value: FieldValue
   /** Last among the Fields of the item (positionAfter). */
   position: number
+  /** Whether it is born in Highlight, so in the Summary. */
+  highlight: boolean
 }
 
 /**

@@ -291,6 +291,7 @@ describe('EditEventItemUseCase', () => {
           name: FieldName.create('Carro 1 - EC'),
           value: { kind: 'PEOPLE', people: [{ userId: DUDA }] },
           position: 1,
+          highlight: false,
         },
         { by: null, at: CREATED_AT },
       )

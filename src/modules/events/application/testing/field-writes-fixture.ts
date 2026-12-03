@@ -50,6 +50,7 @@ export async function arrangeFieldWrites(now: Date) {
         name: FieldName.create(name),
         value,
         position: Math.max(0, ...fields.map((f) => f.position)) + 1,
+        highlight: false,
       },
       { by: null, at: CREATED_AT },
     )

@@ -191,7 +191,13 @@ describe('People Fields of an Event item', () => {
     expect(await fieldChanges()).toEqual([
       expect.objectContaining({
         before: null,
-        after: { fieldId: car, kind: 'PEOPLE', name: 'Carro 1 - EC', value: users(matiasId) },
+        after: {
+          fieldId: car,
+          kind: 'PEOPLE',
+          name: 'Carro 1 - EC',
+          value: users(matiasId),
+          highlight: false,
+        },
         reachBefore: [ownerId],
         reachAfter: [ownerId, matiasId],
       }),
@@ -276,6 +282,7 @@ describe('People Fields of an Event item', () => {
             kind: 'PEOPLE',
             name: 'Carro 1 - EC',
             value: [{ name: 'Seu Raimundo' }],
+            highlight: false,
           },
           reachBefore: [ownerId],
           reachAfter: [ownerId],

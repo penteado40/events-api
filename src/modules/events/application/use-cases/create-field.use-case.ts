@@ -30,6 +30,8 @@ export interface CreateFieldInput {
    * empty. Only for PEOPLE.
    */
   people?: PersonEntry[]
+  /** Whether the Field is born in Highlight, so in the Summary; out of it when left out. */
+  highlight?: boolean
 }
 
 export type CreateFieldOutput = FieldView
@@ -42,10 +44,12 @@ export type CreateFieldOutput = FieldView
  * a people Field as Users (NOT_A_PARTICIPANT), read under the Event's lock;
  * whoever is in it is in the item's Audience while there. A loose name of
  * someone with no login goes in too, never becoming a User nor reaching
- * anyone. Frozen in a Cancelled Event or item (writeFieldsOf). The new
- * Field is a Change of the item that the people it reaches see, with the
- * reach before and after (fieldChanges), written in the same unit of work
- * (amendment of ADR-0010).
+ * anyone. It may be born in Highlight, so in the Summary; out of it when
+ * not said. Frozen in a Cancelled Event or item (writeFieldsOf). The new
+ * Field is one Change of the item that the people it reaches see, with the
+ * reach before and after and its Highlight in the after (fieldChanges),
+ * written in the same unit of work (amendment of ADR-0010); never a Change
+ * of the Highlight apart, which only an edit writes.
  */
 export class CreateFieldUseCase {
   constructor(private readonly deps: EventItemWriteDeps) {}
@@ -62,7 +66,13 @@ export class CreateFieldUseCase {
         // The Participants are held with the Event: one taken off meanwhile does not go in.
         people?.assertWithin(reach.participants, [])
         const field = await this.deps.fields.create(
-          { eventItemId: item.id, name, value, position: positionAfter(fields) },
+          {
+            eventItemId: item.id,
+            name,
+            value,
+            position: positionAfter(fields),
+            highlight: input.highlight ?? false,
+          },
           stamp,
         )
         await this.deps.changeLog.create(

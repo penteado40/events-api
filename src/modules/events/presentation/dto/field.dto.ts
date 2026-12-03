@@ -110,6 +110,10 @@ export class CreateFieldDto extends createZodDto(
       name: fieldNameSchema,
       value: fieldTextSchema.optional(),
       people: fieldPeopleSchema.optional(),
+      highlight: fieldHighlightSchema.optional().meta({
+        description:
+          'Se o Field nasce em Highlight, e então no Summary do Event; sem ele, nasce fora.',
+      }),
     })
     .refine(
       (body) =>

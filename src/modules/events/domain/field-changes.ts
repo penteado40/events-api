@@ -13,7 +13,8 @@ import { type FieldSnapshot, peopleInFields } from './field.entity.js'
 /**
  * The Change of a Field, a Change of its Event item (CONTEXT.md, Change):
  * attribute `field`, with the Field as it was before and as it is after
- * (`{ fieldId, kind, name, value }`), null on the side where it does not
+ * (`{ fieldId, kind, name, value }`; a creation's after also has the
+ * `highlight` the Field is born with), null on the side where it does not
  * exist, so a creation, an edit of the name or the value and a removal are
  * one Change each (an edit that changes nothing is no write: Field.edit).
  * The value of a people Field is its entries in order, `{ userId }` or a loose
@@ -44,7 +45,8 @@ export function fieldChanges(
   if (after !== null) fieldsAfter.push(after)
   const changes: NewChange[] = []
   const valueBefore = fieldValue(before)
-  const valueAfter = fieldValue(after)
+  // A creation carries the Highlight the Field is born with: no Change of the Highlight apart.
+  const valueAfter = fieldValue(after, before === null)
   if (JSON.stringify(valueBefore) !== JSON.stringify(valueAfter)) {
     changes.push({
       eventItemId: item.id,
@@ -124,12 +126,16 @@ export function reorderFields(
   }
 }
 
-/** The Field as its Change keeps it: what it was, with its id, never its position. */
-function fieldValue(field: FieldSnapshot | null): ChangeValue {
+/**
+ * The Field as its Change keeps it: what it was, with its id, never its
+ * position; with its Highlight only when it is being created.
+ */
+function fieldValue(field: FieldSnapshot | null, withHighlight = false): ChangeValue {
   if (field === null) return null
   const value =
     field.value.kind === 'TEXT'
       ? field.value.text
       : field.value.people.map((entry) => ({ ...entry }))
-  return { fieldId: field.id, kind: field.value.kind, name: field.name, value }
+  const kept = { fieldId: field.id, kind: field.value.kind, name: field.name, value }
+  return withHighlight ? { ...kept, highlight: field.highlight } : kept
 }

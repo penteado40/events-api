@@ -146,7 +146,13 @@ describe('GetScheduleUseCase', () => {
       ['Voo', 'G3 1234', 1],
     ] as const) {
       await fields.create(
-        { eventItemId: 2, name: FieldName.create(name), value: { kind: 'TEXT', text }, position },
+        {
+          eventItemId: 2,
+          name: FieldName.create(name),
+          value: { kind: 'TEXT', text },
+          position,
+          highlight: false,
+        },
         { by: null, at: AT },
       )
     }
@@ -182,6 +188,7 @@ describe('GetScheduleUseCase', () => {
           name: FieldName.create('Carro 1 - EC'),
           value: { kind: 'PEOPLE', people: userIds.map((userId) => ({ userId })) },
           position: 1,
+          highlight: false,
         },
         { by: null, at: AT },
       )

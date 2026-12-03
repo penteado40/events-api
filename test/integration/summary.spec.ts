@@ -149,6 +149,76 @@ describe('Highlight and the Summary', () => {
     expect((await editField(itemId, place, { highlight: 'yes' })).status).toBe(400)
   })
 
+  describe('a Field created already in Highlight', () => {
+    const createField = (itemId: number, body: object) =>
+      t.http().post(fieldsUrl(itemId)).auth(ownerToken, { type: 'bearer' }).send(body)
+
+    it('answers it in Highlight and brings it to the Summary, a TEXT or a PEOPLE', async () => {
+      const itemId = await createItem({ name: 'Show', date: '2026-11-14', time: '19:00' })
+
+      const place = await createField(itemId, {
+        kind: 'TEXT',
+        name: 'Local',
+        value: 'Teatro Amazonas',
+        highlight: true,
+      })
+      const car = await createField(itemId, {
+        kind: 'PEOPLE',
+        name: 'Carro 1',
+        people: [{ userId: viewerId }],
+        highlight: true,
+      })
+
+      expect(place.status).toBe(201)
+      expect(place.body.data).toMatchObject({ name: 'Local', highlight: true })
+      expect(car.status).toBe(201)
+      expect(car.body.data).toMatchObject({ name: 'Carro 1', highlight: true })
+      expect(cardsOf(await summaryOf())).toEqual([['Show', ['Local', 'Carro 1']]])
+    })
+
+    it('records one Change, with the Highlight in the after, and no Change of the Highlight apart', async () => {
+      const itemId = await createItem({ name: 'Show', date: '2026-11-14', time: '19:00' })
+      await publishEvent()
+
+      const res = await createField(itemId, {
+        kind: 'TEXT',
+        name: 'Local',
+        value: 'Teatro Amazonas',
+        highlight: true,
+      })
+
+      expect(res.status).toBe(201)
+      const changes = await testPrisma().change.findMany({
+        where: { eventId, attribute: { in: ['field', 'fieldHighlight'] } },
+      })
+      expect(changes).toEqual([
+        expect.objectContaining({
+          attribute: 'field',
+          before: null,
+          after: {
+            fieldId: res.body.data.id,
+            kind: 'TEXT',
+            name: 'Local',
+            value: 'Teatro Amazonas',
+            highlight: true,
+          },
+          productionOnly: false,
+        }),
+      ])
+    })
+
+    it('leaves a Field created without it out of the Summary, and refuses one that is not a boolean with 400', async () => {
+      const itemId = await createItem({ name: 'Show', date: '2026-11-14', time: '19:00' })
+
+      const plain = await createField(itemId, { kind: 'TEXT', name: 'Obs', value: '' })
+      const bad = await createField(itemId, { kind: 'TEXT', name: 'Obs', value: '', highlight: 1 })
+
+      expect(plain.body.data).toMatchObject({ highlight: false })
+      expect(await summaryOf()).toEqual([])
+      expect(bad.status).toBe(400)
+    })
+  })
+
   it('shows one card per item with a Field in Highlight, only those Fields, General info first', async () => {
     const show = await createItem({ name: 'Show', date: '2026-11-14', time: '19:00' })
     const soundcheck = await createItem({ name: 'Passagem', date: '2026-11-14', time: '15:00' })

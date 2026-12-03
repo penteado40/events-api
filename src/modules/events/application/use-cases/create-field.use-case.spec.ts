@@ -35,6 +35,7 @@ describe('CreateFieldUseCase', () => {
       eventItemId: arranged.itemId,
       name: 'Obs',
       value: { kind: 'TEXT', text: 'despachar som' },
+      highlight: false,
     })
     expect(field).toMatchObject({ createdById: ANA.id, createdAt: NOW })
   })
@@ -59,7 +60,13 @@ describe('CreateFieldUseCase', () => {
         eventItemId: arranged.itemId,
         attribute: 'field',
         before: null,
-        after: { fieldId: field.id, kind: 'TEXT', name: 'Obs', value: 'despachar som' },
+        after: {
+          fieldId: field.id,
+          kind: 'TEXT',
+          name: 'Obs',
+          value: 'despachar som',
+          highlight: false,
+        },
         productionOnly: false,
         reachBefore: [ANA.id, BRUNO_ID],
         reachAfter: [ANA.id, BRUNO_ID],
@@ -73,6 +80,30 @@ describe('CreateFieldUseCase', () => {
     const { field } = await create(SUPER_ADMIN, 'Contato', '')
 
     expect(field.value).toEqual({ kind: 'TEXT', text: '' })
+  })
+
+  it('creates a Field already in Highlight, in one Change that carries it in the after', async () => {
+    arranged.deps.directory.addMember(1, ANA.id, 'OWNER')
+
+    const { field } = await createField.execute({
+      actor: ANA,
+      eventId: arranged.eventId,
+      itemId: arranged.itemId,
+      kind: 'TEXT',
+      name: 'Local',
+      value: 'Arena',
+      highlight: true,
+    })
+
+    expect(field.highlight).toBe(true)
+    expect(arranged.deps.changeLog.ofEvent(arranged.eventId)).toEqual([
+      expect.objectContaining({
+        attribute: 'field',
+        before: null,
+        after: { fieldId: field.id, kind: 'TEXT', name: 'Local', value: 'Arena', highlight: true },
+        productionOnly: false,
+      }),
+    ])
   })
 
   it('refuses a blank name with VALIDATION_ERROR', async () => {
@@ -168,6 +199,7 @@ describe('CreateFieldUseCase', () => {
             kind: 'PEOPLE',
             name: 'Carro 1 - EC',
             value: users(MATIAS_ID),
+            highlight: false,
           },
           productionOnly: false,
           reachBefore: [ANA.id, JACQUE_ID],
@@ -236,6 +268,7 @@ describe('CreateFieldUseCase', () => {
             kind: 'PEOPLE',
             name: 'Carro 1 - EC',
             value: [{ name: 'Seu Raimundo' }],
+            highlight: false,
           },
           reachBefore: [ANA.id, JACQUE_ID],
           reachAfter: [ANA.id, JACQUE_ID],

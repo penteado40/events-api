@@ -56,6 +56,7 @@ export class PrismaFieldRepository extends FieldRepository {
         eventItemId: props.eventItemId,
         name: props.name.value,
         position: props.position,
+        highlight: props.highlight,
         ...valueColumns(props.value),
         people: {
           create: peopleOf(props.value).map((entry, i) => ({

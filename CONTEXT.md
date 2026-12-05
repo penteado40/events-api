@@ -13,7 +13,7 @@ Qualquer compromisso de um Group, de um ensaio de uma tarde a uma viagem de vár
 _Avoid_: Trip, viagem (como conceito separado), agenda (lembra calendário), compromisso, turnê
 
 **Event item** (item do evento):
-Cada peça da programação de um Event: um acontecimento com data e hora (uma apresentação, uma saída, um voo), um acontecimento só com data (o dia livre, o almoço com horário a confirmar) ou uma informação sem data, que vale para o Event inteiro (o que levar, contato da produção, voltagem). A hora é só a de início, sempre a do lugar onde ele acontece, nunca convertida para onde a pessoa está; fim, chegada ou check-out são Fields de texto, e um hotel de vários dias vira um item de check-in e outro de check-out, ou uma informação sem data. O dia de um Event item é a data dele no calendário, sem exceção (o translado de 00:40 depois do show de sábado é de domingo), e pode cair fora do período do Event (a Técnica que viaja um dia antes). Onde a hora não decide a ordem (entre os itens sem data, entre os do mesmo dia sem hora e entre os de mesma hora), vale a ordem da produção, e mudá-la é uma Change que só a produção vê.
+Cada peça da programação de um Event: um acontecimento com data e hora (uma apresentação, uma saída, um voo), um acontecimento só com data (o dia livre, o almoço com horário a confirmar) ou uma informação sem data, que vale para o Event inteiro (o que levar, contato da produção, voltagem). O lugar do item (só o nome) é onde a pessoa precisa estar na hora marcada (no translado, o ponto de saída); o endereço é um Field de endereço. A hora é só a de início, sempre a do lugar onde ele acontece, nunca convertida para onde a pessoa está; fim, chegada ou check-out são Fields de texto, e um hotel de vários dias vira um item de check-in e outro de check-out, ou uma informação sem data. O dia de um Event item é a data dele no calendário, sem exceção (o translado de 00:40 depois do show de sábado é de domingo), e pode cair fora do período do Event (a Técnica que viaja um dia antes). Onde a hora não decide a ordem (entre os itens sem data, entre os do mesmo dia sem hora e entre os de mesma hora), vale a ordem da produção, e mudá-la é uma Change que só a produção vê.
 _Avoid_: Activity, atividade, apresentação, show (são tipos de Event item), Appearance, item do roteiro
 
 **Draft** (rascunho):
@@ -33,15 +33,15 @@ Um Event finalizado ou Cancelled que um Owner tirou de vista: só os Owners o ve
 _Avoid_: congelado, encerrado, finalizado
 
 **Saved place** (lugar salvo):
-Um lugar que um Group usa com frequência (a sede, o ponto de saída, um aeroporto), com nome, endereço e fuso. Escolhê-lo num Event item só copia esses dados: editar o Saved place depois não muda nenhum Event item.
+Um lugar que um Group usa com frequência (a sede, o ponto de saída, um aeroporto), com nome, endereço e fuso. Escolhê-lo num Event item só copia esses dados (o nome e o fuso para o lugar do item, o endereço para um Field de endereço): editar o Saved place depois não muda nenhum Event item.
 _Avoid_: Venue, local (é o que o Event item guarda), endereço
 
 **Field** (campo):
-Uma informação livre dentro de um Event item, com um nome e um valor de um único tipo: texto, pessoas ou fotos (ex.: "Obs: despachar som", "Carro 1 - EC: Matias, Jacque", a paleta de roupa). A produção escolhe quais Fields cada Event item tem e como se chamam; um Event item pode ter vários, de tipos diferentes, mas um Field nunca mistura tipos. Lista, telefone e link são Fields de texto. Cada foto de um Field de fotos pode ter uma legenda curta (ex.: "Azul petróleo #1F4E5F" sob a foto da roupa). Um Field de pessoas aceita, além de Users, nomes soltos de quem não tem login (ex.: o motorista local), que só aparecem ali. Um nome solto nunca vira User sozinho: a produção pode vinculá-lo a um User, o que troca o nome por essa pessoa em todos os Fields do Event.
+Uma informação livre dentro de um Event item, com um nome e um valor de um único tipo: texto, pessoas, endereço ou fotos (ex.: "Obs: despachar som", "Carro 1 - EC: Matias, Jacque", a paleta de roupa). A produção escolhe quais Fields cada Event item tem e como se chamam; um Event item pode ter vários, de tipos diferentes, mas um Field nunca mistura tipos. Lista, telefone e link são Fields de texto. Um Field de endereço guarda um endereço em texto livre (sem coordenadas), com a ação "Abrir no mapa", que busca o texto no app de mapas; o nome padrão é "Endereço" e a produção pode mudá-lo. Cada foto de um Field de fotos pode ter uma legenda curta (ex.: "Azul petróleo #1F4E5F" sob a foto da roupa). Um Field de pessoas aceita, além de Users, nomes soltos de quem não tem login (ex.: o motorista local), que só aparecem ali. Um nome solto nunca vira User sozinho: a produção pode vinculá-lo a um User, o que troca o nome por essa pessoa em todos os Fields do Event.
 _Avoid_: atributo, propriedade, bloco
 
 **Item template** (modelo de item):
-Um Event item de molde de um Group (ex.: "Saída terrestre" com Local em Highlight e os Fields de pessoas Carro 1 e Carro 2), escolhido ao criar um Event item. Traz o nome do item, os Fields (com ou sem valor, Highlight e ordem), o Audience ("Todos" ou Teams, que só copiam quem deles está no Event) e o lugar; nunca a data, a hora nem pessoas avulsas. Tudo é copiado: editar o Item template depois não muda nenhum Event item. Um Item template automático cria o seu Event item sozinho em todo Event novo (ex.: "O que levar"). Um Group nasce com os Item templates da plataforma, só com os nomes e tipos dos Fields, e os ajusta como quiser.
+Um Event item de molde de um Group (ex.: "Saída terrestre" com Local em Highlight e os Fields de pessoas Carro 1 e Carro 2), escolhido ao criar um Event item. Traz o nome do item, o Highlight do item, os Fields (com ou sem valor, Highlight e ordem), o Audience ("Todos" ou Teams, que só copiam quem deles está no Event) e o lugar; nunca a data, a hora nem pessoas avulsas. Tudo é copiado: editar o Item template depois não muda nenhum Event item. Um Item template automático cria o seu Event item sozinho em todo Event novo (ex.: "O que levar"). Um Group nasce com os Item templates da plataforma, só com os nomes e tipos dos Fields, e os ajusta como quiser.
 _Avoid_: tipo de item (sugere vínculo vivo), template de evento, categoria
 
 **Saved field** (Field salvo):
@@ -70,11 +70,11 @@ Não é a plateia de uma apresentação.
 _Avoid_: quem, destinatários, participantes (do item), plateia
 
 **Highlight** (destaque):
-A marca num Field que o leva para o Summary. Independe da hora do Event item.
+A marca num Field ou num Event item que o leva para o Summary. O Highlight do Event item serve ao item sem Fields (ou sem nada a destacar neles); o do Field e o do item são independentes. Independe da hora do Event item.
 _Avoid_: favorito, fixado, importante
 
 **Summary** (resumo):
-A visão rápida de um Event para uma pessoa: um cartão por Event item que tenha algum Field com Highlight, mostrando só esses Fields, primeiro os da General info e depois os da Timeline, na mesma ordem.
+A visão rápida de um Event para uma pessoa: um cartão por Event item que esteja em Highlight ou tenha algum Field com Highlight, com o cabeçalho do item (nome, dia, hora e lugar) e só os Fields em Highlight (um item em Highlight sem Field em Highlight mostra só o cabeçalho), primeiro os da General info e depois os da Timeline, na mesma ordem.
 _Avoid_: dashboard, visão geral
 
 **Schedule** (programação):
@@ -90,7 +90,7 @@ Os Event items sem data de um Event, que valem para ele inteiro (ex.: "Figurino"
 _Avoid_: orientações, avisos, observações
 
 **Change** (alteração):
-Um passo registrado num Event ou Event item: quem mudou, quando, o antes e o depois (ex.: "Bruno mudou a hora da Passagem de som de 15h para 16h"). Mudar a ordem dos Fields ou das fotos, o Highlight ou o Item lead também é uma Change, mas só a produção a vê. Um Field que já nasce em Highlight não muda o Highlight: a criação é uma Change só, que quem o item alcança vê, com o Highlight no depois.
+Um passo registrado num Event ou Event item: quem mudou, quando, o antes e o depois (ex.: "Bruno mudou a hora da Passagem de som de 15h para 16h"). Mudar a ordem dos Fields ou das fotos, o Highlight (de um Field ou de um Event item) ou o Item lead também é uma Change, mas só a produção a vê. Um Field que já nasce em Highlight não muda o Highlight: a criação é uma Change só, que quem o item alcança vê, com o Highlight no depois.
 _Avoid_: edição, log, auditoria
 
 **Change log** (histórico de alterações):

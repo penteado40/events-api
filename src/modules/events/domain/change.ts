@@ -22,7 +22,9 @@ export interface NewChange {
    * `participant` for an entry into the Participants (before null, after the
    * User id) and an exit (before the User id, after null), only for the
    * production too; `name`,
-   * `date`, `time`, `place`, `state` on an Event item, `audience` for a new
+   * `date`, `time`, `place`, `state` on an Event item, `highlight` for the item in or
+   * out of the Summary (before and after a boolean; only the production sees
+   * it), `audience` for a new
    * Audience (before and after `{ kind: 'ALL' }` or `{ kind: 'SELECTED',
    * userIds }`; only the production sees it), `field` for a Field created,
    * edited or removed (before and after `{ fieldId, kind, name, value }`, null

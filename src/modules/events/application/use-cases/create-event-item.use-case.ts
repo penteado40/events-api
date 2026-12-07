@@ -20,6 +20,8 @@ export interface CreateEventItemInput {
   /** `HH:mm`, local, only with a date. */
   time?: string | null
   place?: EventItemPlaceInput | null
+  /** Born in Highlight (the Summary); off when left out. */
+  highlight?: boolean
 }
 
 export type CreateEventItemOutput = EventItemView
@@ -50,6 +52,7 @@ export class CreateEventItemUseCase {
       name: EventItemName.create(input.name),
       start: EventItemStart.create({ date: input.date ?? null, time: input.time ?? null }),
       place: input.place == null ? null : EventItemPlace.create(input.place),
+      highlight: input.highlight ?? false,
     }
 
     const stamp = { by: input.actor.id, at: this.deps.clock.now() }

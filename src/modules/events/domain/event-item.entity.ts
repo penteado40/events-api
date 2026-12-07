@@ -29,6 +29,8 @@ export interface EventItemProps {
   position: number
   /** Whom it reaches (CONTEXT.md, Audience); born "Todos". */
   audience: EventItemAudience
+  /** The item itself in the Summary (CONTEXT.md, Highlight), apart from its Fields'. */
+  highlight: boolean
   createdAt: Date
   updatedAt: Date
   createdById: number | null
@@ -44,6 +46,8 @@ export interface NewEventItemProps {
   state: EventItemState
   /** Its place in the order of the production (positionAfter). */
   position: number
+  /** Whether it is born in Highlight; off when left out. */
+  highlight?: boolean
 }
 
 /** What an edit may change; a field left out stays as it is, null clears it. */
@@ -54,6 +58,8 @@ export interface EventItemEdit {
   place?: EventItemPlace | null
   /** The whole Audience, replaced at once. */
   audience?: EventItemAudience
+  /** The item in or out of the Summary. */
+  highlight?: boolean
 }
 
 /**
@@ -74,6 +80,8 @@ export interface EventItemSnapshot {
   position: number
   /** Whom it reaches: "Todos", or the people chosen. */
   audience: EventItemAudienceValues
+  /** Whether the item itself is in the Summary. */
+  highlight: boolean
 }
 
 /**
@@ -122,6 +130,9 @@ export class EventItem {
   get audience(): EventItemAudience {
     return this.props.audience
   }
+  get highlight(): boolean {
+    return this.props.highlight
+  }
   get createdAt(): Date {
     return this.props.createdAt
   }
@@ -136,7 +147,7 @@ export class EventItem {
   }
 
   /**
-   * Changes the name, the date, the time, the place or the Audience. The time stays only
+   * Changes the name, the date, the time, the place, the Audience or the Highlight. The time stays only
    * with a date: what is left after the edit must hold that, or it is
    * EVENT_ITEM_TIME_WITHOUT_DATE and nothing changes. An edit that changes
    * nothing keeps the last Author. A Cancelled item is EVENT_ITEM_CANCELLED,
@@ -151,17 +162,20 @@ export class EventItem {
     const name = edit.name?.value ?? this.props.name
     const place = edit.place === undefined ? this.props.place : edit.place
     const audience = edit.audience ?? this.props.audience
+    const highlight = edit.highlight ?? this.props.highlight
     const changed =
       name !== this.props.name ||
       !start.equals(this.props.start) ||
       !samePlace(place, this.props.place) ||
-      !audience.equals(this.props.audience)
+      !audience.equals(this.props.audience) ||
+      highlight !== this.props.highlight
     // An edit that changes nothing is no write: the item keeps its last Author.
     if (!changed) return
     this.props.name = name
     this.props.start = start
     this.props.place = place
     this.props.audience = audience
+    this.props.highlight = highlight
     this.touch(stamp)
   }
 
@@ -236,6 +250,7 @@ export class EventItem {
       state: this.props.state,
       position: this.props.position,
       audience: this.props.audience.toValues(),
+      highlight: this.props.highlight,
     }
   }
 }

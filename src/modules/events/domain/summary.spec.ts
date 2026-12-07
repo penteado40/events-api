@@ -17,6 +17,7 @@ function item(id: number, name: string, over: Partial<EventItemSnapshot> = {}): 
     state: 'PUBLISHED',
     position: id,
     audience: { kind: 'ALL' },
+    highlight: false,
     ...over,
   }
 }
@@ -60,6 +61,7 @@ describe('assembleSummary', () => {
         when: null,
         place: null,
         state: 'PUBLISHED',
+        highlight: false,
         fields: [
           { id: 1, name: 'Produtora', kind: 'TEXT', value: 'Produtora!', highlight: true },
           { id: 3, name: 'Técnico', kind: 'TEXT', value: 'Técnico!', highlight: true },
@@ -75,6 +77,24 @@ describe('assembleSummary', () => {
     )
 
     expect(summary.map((card) => card.name)).toEqual(['Contatos'])
+  })
+
+  it('gives a card to an item in Highlight itself, with only its header and no Fields', () => {
+    const summary = summaryOf(
+      [item(1, 'Saída do hotel', { highlight: true }), item(2, 'Contatos'), item(3, 'Vazio')],
+      [field(1, 1, 'Lista'), field(2, 2, 'Produtora')],
+    )
+
+    expect(summary.map((card) => [card.name, card.fields])).toEqual([['Saída do hotel', []]])
+  })
+
+  it('shows only the Fields in Highlight on the card of an item in Highlight', () => {
+    const summary = summaryOf(
+      [item(1, 'Hotel', { highlight: true })],
+      [field(1, 1, 'Lista'), field(2, 1, 'Quarto', true)],
+    )
+
+    expect(summary[0]?.fields.map((f) => f.name)).toEqual(['Quarto'])
   })
 
   it('keeps the Fields in Highlight in the order of the production', () => {

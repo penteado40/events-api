@@ -30,6 +30,7 @@ export class InMemoryEventItemRepository extends EventItemRepository {
       state: props.state,
       position: props.position,
       audience: EventItemAudience.all(),
+      highlight: props.highlight ?? false,
       ...createdWith(stamp),
     })
     this.items.set(item.id, item)
@@ -71,6 +72,7 @@ function propsOf(item: EventItem) {
     state: item.state,
     position: item.position,
     audience: item.audience,
+    highlight: item.highlight,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
     createdById: item.createdById,

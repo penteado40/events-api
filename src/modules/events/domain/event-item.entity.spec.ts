@@ -19,6 +19,7 @@ function itemIn(state: EventItemState): EventItem {
     state,
     position: 1,
     audience: EventItemAudience.all(),
+    highlight: false,
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
     createdById: null,
@@ -104,6 +105,27 @@ describe('EventItem', () => {
         expect(item.updatedAt).toBe(CREATED_AT)
       },
     )
+  })
+
+  describe('the Highlight', () => {
+    it('goes in and out of the Summary with an edit, as its Author', () => {
+      const item = itemIn('PUBLISHED')
+
+      item.edit({ highlight: true }, { by: 2, at: NOW })
+
+      expect(item.highlight).toBe(true)
+      expect(item.snapshot().highlight).toBe(true)
+      expect(item.updatedById).toBe(2)
+    })
+
+    it('is no write when it stays as it was', () => {
+      const item = itemIn('PUBLISHED')
+
+      item.edit({ highlight: false }, { by: 2, at: NOW })
+
+      expect(item.updatedAt).toBe(CREATED_AT)
+      expect(item.updatedById).toBeNull()
+    })
   })
 
   describe('a Cancelled Event item', () => {

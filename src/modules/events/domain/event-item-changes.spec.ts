@@ -13,6 +13,7 @@ const SOUNDCHECK: EventItemSnapshot = {
   state: 'PUBLISHED',
   position: 9,
   audience: { kind: 'ALL' },
+  highlight: false,
 }
 
 const MEMBERS: GroupMemberRole[] = [
@@ -162,6 +163,32 @@ describe('eventItemChanges', () => {
         [],
       ),
     ).toEqual([])
+  })
+
+  it('gives one Change of the Highlight, only for the production', () => {
+    const [change, ...rest] = eventItemChanges(
+      SOUNDCHECK,
+      { ...SOUNDCHECK, highlight: true },
+      PEOPLE,
+      [],
+    )
+
+    expect(rest).toEqual([])
+    expect(change).toMatchObject({
+      eventItemId: 9,
+      attribute: 'highlight',
+      before: false,
+      after: true,
+      productionOnly: true,
+      reachBefore: [2, 3, 7],
+      reachAfter: [2, 3, 7],
+    })
+  })
+
+  it('keeps the Highlight out of the Change of a creation, which everyone it reaches sees', () => {
+    const [created] = eventItemChanges(null, { ...SOUNDCHECK, highlight: true }, PEOPLE, [])
+
+    expect(created?.after).not.toHaveProperty('highlight')
   })
 
   it('keeps the Audience out of the Change of a creation, which everyone it reaches sees', () => {

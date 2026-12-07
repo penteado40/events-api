@@ -96,6 +96,7 @@ describe('Event items and the schedule', () => {
             timezone: null,
           },
           state: 'PUBLISHED',
+          highlight: false,
           audience: { kind: 'ALL' },
           createdAt: expect.stringMatching(ISO_UTC),
           updatedAt: expect.stringMatching(ISO_UTC),
@@ -814,6 +815,7 @@ describe('Event items and the schedule', () => {
         when: { date: '2026-11-12', time: '08:00', timezone: 'America/Sao_Paulo' },
         place: { name: 'Aeroporto de Guarulhos', address: null, timezone: 'America/Sao_Paulo' },
         state: 'PUBLISHED',
+        highlight: false,
         fields: [],
       })
     })

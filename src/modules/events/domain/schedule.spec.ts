@@ -19,6 +19,7 @@ function item(id: number, name: string, over: Partial<EventItemSnapshot> = {}): 
     state: 'PUBLISHED',
     position: id,
     audience: { kind: 'ALL' },
+    highlight: false,
     ...over,
   }
 }
@@ -56,6 +57,7 @@ describe('assembleSchedule', () => {
       when: null,
       place: null,
       state: 'PUBLISHED',
+      highlight: false,
       fields: [],
     })
   })

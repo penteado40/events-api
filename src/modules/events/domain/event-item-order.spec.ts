@@ -14,6 +14,7 @@ function item(id: number, name: string, over: Partial<EventItemSnapshot> = {}): 
     state: 'PUBLISHED',
     position: id,
     audience: { kind: 'ALL' },
+    highlight: false,
     ...over,
   }
 }

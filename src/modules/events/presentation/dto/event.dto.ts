@@ -65,6 +65,22 @@ const EventJsonSchema = z.object({
 
 export type EventJson = z.infer<typeof EventJsonSchema>
 
+/** An Event as GET /groups/:id/events lists it: with what the "Hoje" shortcut needs. */
+const EventListItemJsonSchema = EventJsonSchema.extend({
+  isOngoing: z.boolean().meta({
+    description:
+      'Em andamento: hoje, no fuso do Event, cai entre a data inicial e a final (inclusive). Um Event cancelado nunca está em andamento.',
+    example: true,
+  }),
+  isParticipant: z.boolean().meta({
+    description:
+      'Se quem pede é Participant do Event (vai a ele). Sempre false para o Super admin.',
+    example: true,
+  }),
+})
+
+export type EventListItemJson = z.infer<typeof EventListItemJsonSchema>
+
 /** An Event as GET /events/:id shows it: with the Membership of who asks on it. */
 const EventDetailJsonSchema = EventJsonSchema.extend({
   membership: z
@@ -126,5 +142,5 @@ export class ParticipantListResponseDto extends createZodDto(
 ) {}
 
 export class EventListResponseDto extends createZodDto(
-  z.object({ data: z.array(EventJsonSchema) }),
+  z.object({ data: z.array(EventListItemJsonSchema) }),
 ) {}

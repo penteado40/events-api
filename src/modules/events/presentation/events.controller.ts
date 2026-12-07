@@ -68,7 +68,7 @@ export class EventsController {
   @ApiOperation({
     summary: 'Listar os Events do Group',
     description:
-      'O Super admin ou qualquer Group member do Group (Owner ou Viewer), Drafts incluídos. Por data inicial, cada um com o estado e se é um Finished event. Quem não é Group member do Group recebe 404.',
+      'O Super admin ou qualquer Group member do Group (Owner ou Viewer), Drafts incluídos. Por data inicial, cada um com o estado, se é um Finished event, se está em andamento (`isOngoing`, base do atalho "Hoje") e se quem pede vai a ele (`isParticipant`). Quem não é Group member do Group recebe 404.',
   })
   @ApiOkResponse({ type: EventListResponseDto })
   @ApiErrors('NOT_FOUND')
@@ -77,7 +77,7 @@ export class EventsController {
     @Param('id', ParseIdPipe) groupId: number,
   ): Promise<EventListResponseDto> {
     const views = await this.listEventsUseCase.execute({ actor, groupId })
-    return { data: views.map(EventPresenter.toJson) }
+    return { data: views.map(EventPresenter.toListItemJson) }
   }
 
   @Get('events/:id')

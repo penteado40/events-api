@@ -80,9 +80,13 @@ import { FieldsController } from './presentation/fields.controller.js'
     },
     {
       provide: ListEventsUseCase,
-      useFactory: (directory: GroupDirectory, events: EventRepository, clock: Clock) =>
-        new ListEventsUseCase(directory, events, clock),
-      inject: [GroupDirectory, EventRepository, Clock],
+      useFactory: (
+        directory: GroupDirectory,
+        events: EventRepository,
+        participants: ParticipantRepository,
+        clock: Clock,
+      ) => new ListEventsUseCase(directory, events, participants, clock),
+      inject: [GroupDirectory, EventRepository, ParticipantRepository, Clock],
     },
     {
       provide: GetEventUseCase,

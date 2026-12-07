@@ -115,6 +115,11 @@ export class Event {
     return this.props.period.hasEnded(at)
   }
 
+  /** Whether the Event is happening at that instant: today in its zone is within the period, and it is not Cancelled. */
+  isOngoing(at: Date): boolean {
+    return this.props.state !== 'CANCELLED' && this.props.period.isOngoing(at)
+  }
+
   /**
    * Changes the name, the place or the period, a Finished event included. An
    * edit that changes nothing is no write: the Event keeps its last Author.

@@ -52,4 +52,10 @@ export class EventPeriod {
   hasEnded(at: Date): boolean {
     return this.endDate.isBefore(this.timezone.today(at))
   }
+
+  /** Whether, at that instant, today in the zone of the Event falls on or between the start and end dates. */
+  isOngoing(at: Date): boolean {
+    const today = this.timezone.today(at)
+    return !today.isBefore(this.startDate) && !this.endDate.isBefore(today)
+  }
 }

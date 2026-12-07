@@ -7,6 +7,7 @@ import { EventPlace } from '../../domain/event-place.vo.js'
 import { ANA, MANAUS_PERIOD, SUPER_ADMIN } from '../testing/events-fixtures.js'
 import { FakeGroupDirectory } from '../testing/fake-group-directory.js'
 import { InMemoryEventRepository } from '../testing/in-memory-event.repository.js'
+import { InMemoryParticipantRepository } from '../testing/in-memory-participant.repository.js'
 import { ListEventsUseCase } from './list-events.use-case.js'
 
 const STAMP = { by: null, at: new Date('2026-10-01T12:00:00.000Z') }
@@ -14,6 +15,7 @@ const STAMP = { by: null, at: new Date('2026-10-01T12:00:00.000Z') }
 describe('ListEventsUseCase', () => {
   let directory: FakeGroupDirectory
   let events: InMemoryEventRepository
+  let participants: InMemoryParticipantRepository
   let clock: FixedClock
   let listEvents: ListEventsUseCase
 
@@ -32,9 +34,10 @@ describe('ListEventsUseCase', () => {
   beforeEach(() => {
     directory = new FakeGroupDirectory().addGroup(1).addGroup(2)
     events = new InMemoryEventRepository()
+    participants = new InMemoryParticipantRepository(events)
     // 22:30 of the 16th in Manaus (UTC-4): the last day of the Manaus trip.
     clock = new FixedClock(new Date('2026-11-17T02:30:00.000Z'))
-    listEvents = new ListEventsUseCase(directory, events, clock)
+    listEvents = new ListEventsUseCase(directory, events, participants, clock)
   })
 
   it('lists the Events of the Group to a Viewer, Drafts included, by start date', async () => {
@@ -72,6 +75,46 @@ describe('ListEventsUseCase', () => {
     clock.set(new Date('2026-11-17T04:00:00.000Z'))
     const later = await listEvents.execute({ actor: ANA, groupId: 1 })
     expect(later.map((v) => v.isFinished)).toEqual([true, true])
+  })
+
+  it('tells which are ongoing: today in the zone of each Event is within the period, a Cancelled one never', async () => {
+    directory.addMember(1, ANA.id, 'OWNER')
+    // 22:30 of the 16th in Manaus: its last day. Lisbon is already on the 17th.
+    const manaus = await arrange(1, 'Show em Manaus')
+    await arrange(1, 'Show em Lisboa', { ...MANAUS_PERIOD, timezone: 'Europe/Lisbon' })
+    await arrange(1, 'Amanhã', { ...MANAUS_PERIOD, startDate: '2026-11-17', endDate: '2026-11-18' })
+
+    const views = await listEvents.execute({ actor: ANA, groupId: 1 })
+    expect(views.map((v) => [v.event.name, v.isOngoing])).toEqual([
+      ['Show em Manaus', true],
+      ['Show em Lisboa', false],
+      ['Amanhã', false],
+    ])
+
+    manaus.cancel(STAMP)
+    await events.save(manaus)
+    const cancelled = await listEvents.execute({ actor: ANA, groupId: 1 })
+    expect(cancelled[0]?.isOngoing).toBe(false)
+  })
+
+  it('tells which Events the actor goes to; the Super admin goes to none', async () => {
+    directory.addMember(1, ANA.id, 'VIEWER')
+    const goes = await arrange(1, 'Show em Manaus')
+    await arrange(1, 'Ensaio', {
+      startDate: '2026-11-05',
+      endDate: '2026-11-05',
+      timezone: 'America/Sao_Paulo',
+    })
+    await participants.create(goes.id, [ANA.id], STAMP)
+
+    const views = await listEvents.execute({ actor: ANA, groupId: 1 })
+    expect(views.map((v) => [v.event.name, v.isParticipant])).toEqual([
+      ['Ensaio', false],
+      ['Show em Manaus', true],
+    ])
+
+    const admin = await listEvents.execute({ actor: SUPER_ADMIN, groupId: 1 })
+    expect(admin.map((v) => v.isParticipant)).toEqual([false, false])
   })
 
   it('lets the Super admin list the Events of any Group', async () => {

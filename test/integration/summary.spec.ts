@@ -285,4 +285,55 @@ describe('Highlight and the Summary', () => {
       ['O que levar', ['Roupa']],
     ])
   })
+
+  describe('an Event item in Highlight itself (ADR-0021)', () => {
+    const patchItem = (itemId: number, body: object, token = ownerToken) =>
+      t
+        .http()
+        .patch(`/api/v1/events/${eventId}/items/${itemId}`)
+        .auth(token, { type: 'bearer' })
+        .send(body)
+
+    it('is born in Highlight and makes a card with no Fields, header only', async () => {
+      const itemId = await createItem({
+        name: 'Saída do hotel',
+        date: '2026-11-14',
+        highlight: true,
+      })
+      await createItem({ name: 'Contatos' })
+
+      expect(cardsOf(await summaryOf())).toEqual([['Saída do hotel', []]])
+      const res = await patchItem(itemId, { name: 'Saída do hotel 05:30' })
+      expect(res.body.data).toMatchObject({ highlight: true })
+    })
+
+    it('goes in and out with the edit, answers it and records a Change only the production sees', async () => {
+      const itemId = await createItem({ name: 'Saída do hotel' })
+
+      const on = await patchItem(itemId, { highlight: true })
+      expect(on.status).toBe(200)
+      expect(on.body.data).toMatchObject({ highlight: true })
+      expect(cardsOf(await summaryOf())).toEqual([['Saída do hotel', []]])
+
+      const off = await patchItem(itemId, { highlight: false })
+      expect(off.body.data).toMatchObject({ highlight: false })
+      expect(cardsOf(await summaryOf())).toEqual([])
+
+      const changes = await testPrisma().change.findMany({
+        where: { eventItemId: itemId, attribute: 'highlight' },
+        orderBy: { id: 'asc' },
+      })
+      expect(changes.map((c) => [c.before, c.after, c.productionOnly])).toEqual([
+        [false, true, true],
+        [true, false, true],
+      ])
+    })
+
+    it('answers 403 to a Viewer and 400 to a Highlight that is not a boolean', async () => {
+      const itemId = await createItem({ name: 'Saída do hotel' })
+
+      expect((await patchItem(itemId, { highlight: true }, viewerToken)).status).toBe(403)
+      expect((await patchItem(itemId, { highlight: 'sim' })).status).toBe(400)
+    })
+  })
 })

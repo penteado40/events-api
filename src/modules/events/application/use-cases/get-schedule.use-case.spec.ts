@@ -93,7 +93,15 @@ describe('GetScheduleUseCase', () => {
     const schedule = await getSchedule.execute({ actor: ANA, eventId })
 
     expect(schedule.generalInfo).toEqual([
-      { id: 1, name: 'O que levar', when: null, place: null, state: 'PUBLISHED', fields: [] },
+      {
+        id: 1,
+        name: 'O que levar',
+        when: null,
+        place: null,
+        state: 'PUBLISHED',
+        highlight: false,
+        fields: [],
+      },
     ])
     expect(schedule.timeline[0]).toEqual({
       date: '2026-11-14',
@@ -104,6 +112,7 @@ describe('GetScheduleUseCase', () => {
           when: { date: '2026-11-14', time: '19:00', timezone: 'America/Manaus' },
           place: null,
           state: 'PUBLISHED',
+          highlight: false,
           fields: [],
         },
         {
@@ -112,6 +121,7 @@ describe('GetScheduleUseCase', () => {
           when: { date: '2026-11-14', time: '22:00', timezone: 'America/Manaus' },
           place: null,
           state: 'DRAFT',
+          highlight: false,
           fields: [],
         },
       ],

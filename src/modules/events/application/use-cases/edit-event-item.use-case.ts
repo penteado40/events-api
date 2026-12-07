@@ -28,13 +28,15 @@ export interface EditEventItemInput {
   place?: EventItemPlaceInput | null
   /** The whole Audience, replaced at once: "Todos", or the people chosen among the Participants. */
   audience?: EventItemAudienceValues
+  /** The item in or out of the Summary. */
+  highlight?: boolean
 }
 
 export type EditEventItemOutput = EventItemView
 
 /**
  * An Owner of its Group, or the Super admin, edits the name, the date, the
- * time, the place or the Audience of an Event item. A field left out stays as
+ * time, the place, the Audience or the Highlight of an Event item. A field left out stays as
  * it is, null clears it; what is left must keep the time only with a date.
  * The Audience is "Todos" or people chosen only among the Participants of the
  * Event, read under its lock: anyone else is NOT_A_PARTICIPANT. A Cancelled
@@ -43,7 +45,7 @@ export type EditEventItemOutput = EventItemView
  *
  * Each attribute that changed becomes a Change, written in the same unit of
  * work as the item (amendment of ADR-0010), the one of the Audience only for
- * the production (eventItemChanges); an edit that changes nothing
+ * the production, as the Highlight's (eventItemChanges); an edit that changes nothing
  * writes nothing. The reach of before and of after comes from the reach rule
  * over the Event, its Participants and the Group members, read under the
  * Group's lock.
@@ -64,6 +66,7 @@ export class EditEventItemUseCase {
       time: keepClearOr(input.time, LocalTime.create),
       place: keepClearOr(input.place, EventItemPlace.create),
       audience: input.audience === undefined ? undefined : EventItemAudience.create(input.audience),
+      highlight: input.highlight,
     }
 
     const stamp = { by: input.actor.id, at: this.deps.clock.now() }

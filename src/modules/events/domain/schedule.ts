@@ -54,6 +54,8 @@ export interface ScheduleItem {
   when: EventItemWhen | null
   place: EventItemPlaceValues | null
   state: EventItemState
+  /** Whether the item itself is in Highlight (it goes to the Summary). */
+  highlight: boolean
   /** Its Fields, in the order of the production. */
   fields: ScheduleField[]
 }
@@ -123,6 +125,7 @@ export function assembleSchedule(source: ScheduleSource): Schedule {
       when: whenOf(item, source.timezone),
       place: item.place === null ? null : { ...item.place },
       state: item.state,
+      highlight: item.highlight,
       fields: fieldsByItem.get(item.id) ?? [],
     }
     if (shown.when === null) {

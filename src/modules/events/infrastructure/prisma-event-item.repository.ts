@@ -63,6 +63,7 @@ export class PrismaEventItemRepository extends EventItemRepository {
         position: props.position,
         state: props.state,
         name: props.name.value,
+        highlight: props.highlight ?? false,
         ...startColumns(props.start),
         ...placeColumns(props.place),
         ...createdWith(stamp),
@@ -83,6 +84,7 @@ export class PrismaEventItemRepository extends EventItemRepository {
         state: item.state,
         position: item.position,
         audienceKind: item.audience.kind,
+        highlight: item.highlight,
         updatedAt: item.updatedAt,
         updatedById: item.updatedById,
       },
@@ -151,6 +153,7 @@ export function snapshotOf(row: EventItemRow): EventItemSnapshot {
     state: row.state,
     position: row.position,
     audience: audienceOf(row),
+    highlight: row.highlight,
   }
 }
 
@@ -171,6 +174,7 @@ function toDomain(row: EventItemRow): EventItem {
     state: row.state,
     position: row.position,
     audience: EventItemAudience.create(snapshot.audience),
+    highlight: row.highlight,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     createdById: row.createdById,

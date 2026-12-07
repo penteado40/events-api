@@ -8,8 +8,8 @@ export type SummaryCard = ScheduleItem
 
 /**
  * The Summary of an Event for a person (CONTEXT.md, Summary): one card per
- * Event item of their schedule that has a Field in Highlight, showing only
- * those Fields; first the cards of the General info, then those of the
+ * Event item of their schedule that is in Highlight or has a Field in
+ * Highlight (ADR-0021), showing only the Fields in Highlight; first the cards of the General info, then those of the
  * Timeline, in the same order as there. It is assembled from the schedule
  * already passed through the reach rule, so an item that does not reach the
  * person never makes a card. The Highlight does not depend on the time of the
@@ -21,6 +21,7 @@ export function assembleSummary(
   const items = [...schedule.generalInfo, ...schedule.timeline.flatMap((day) => day.items)]
   return items.flatMap((item) => {
     const fields = item.fields.filter((field) => field.highlight)
-    return fields.length === 0 ? [] : [{ ...item, fields }]
+    // An item in Highlight is a card even with no Field in Highlight: its header only.
+    return fields.length === 0 && !item.highlight ? [] : [{ ...item, fields }]
   })
 }

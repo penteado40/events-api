@@ -72,6 +72,12 @@ const audienceSchema = z
     example: { kind: 'SELECTED', userIds: [2, 3] },
   })
 
+const itemHighlightSchema = z.boolean().meta({
+  description:
+    'O Event item em Highlight (ADR-0021): entra no Summary mesmo sem nenhum Field em Highlight, só com o cabeçalho (nome, dia, hora e lugar). Independe do Highlight dos Fields.',
+  example: true,
+})
+
 const placeJsonSchema = z
   .object({
     name: z.string().nullable().meta({ example: 'Teatro Amazonas' }),
@@ -110,6 +116,7 @@ const scheduleItemJsonSchema = z.object({
       'DRAFT: a produção ainda não o liberou, só os Owners o veem (nasce assim num Event publicado); PUBLISHED: liberado (nasce assim num Event em Draft); CANCELLED: não vai mais acontecer, continua visível com o selo de cancelado e congelado até ser descancelado.',
     example: 'PUBLISHED',
   }),
+  highlight: itemHighlightSchema,
   fields: z
     .array(fieldJsonSchema)
     .meta({ description: 'Os Fields do Event item, na ordem da produção.' }),
@@ -144,7 +151,7 @@ const scheduleJsonSchema = z.object({
     }),
   summary: z.array(scheduleItemJsonSchema).meta({
     description:
-      'O Summary: um cartão por Event item da programação acima que tenha algum Field com Highlight, só com esses Fields, na ordem da produção; primeiro os da General info, depois os da Timeline, na mesma ordem. Só entram os itens que alcançam a pessoa.',
+      'O Summary: um cartão por Event item da programação acima que esteja em Highlight ou tenha algum Field com Highlight, só com os Fields em Highlight (o item só em Highlight vem com fields vazio), na ordem da produção; primeiro os da General info, depois os da Timeline, na mesma ordem. Só entram os itens que alcançam a pessoa.',
   }),
 })
 
@@ -156,6 +163,7 @@ export class CreateEventItemDto extends createZodDto(
     date: itemDateSchema.optional(),
     time: itemTimeSchema.optional(),
     place: itemPlaceSchema.optional(),
+    highlight: itemHighlightSchema.optional(),
   }),
 ) {}
 
@@ -171,6 +179,7 @@ export class EditEventItemDto extends createZodDto(
         description: 'O lugar inteiro, trocado de uma vez; null apaga.',
       }),
       audience: audienceSchema.optional(),
+      highlight: itemHighlightSchema.optional(),
     })
     .refine((body) => Object.keys(body).length > 0, { message: 'Envie ao menos um campo.' }),
 ) {}

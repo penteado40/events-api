@@ -7,7 +7,17 @@ function item(
   state: EventItemState,
   audience: EventItemAudienceValues = { kind: 'ALL' },
 ): EventItemSnapshot {
-  return { id: 1, name: 'Show', date: null, time: null, place: null, state, position: 1, audience }
+  return {
+    id: 1,
+    name: 'Show',
+    date: null,
+    time: null,
+    place: null,
+    state,
+    position: 1,
+    audience,
+    highlight: false,
+  }
 }
 
 const PUBLISHED: ReachEvent = { state: 'PUBLISHED', cancelledFrom: null }

@@ -4,10 +4,18 @@ import type { EventItemSnapshot } from './event-item.entity.js'
 import { eventItemReach, type ItemReachContext } from './event-item-reach.js'
 
 /** The attributes of an Event item that make Changes on an edit or a move of state, in the order their Changes come. */
-const EVENT_ITEM_ATTRIBUTES = ['name', 'date', 'time', 'place', 'state', 'audience'] as const
+const EVENT_ITEM_ATTRIBUTES = [
+  'name',
+  'date',
+  'time',
+  'place',
+  'state',
+  'audience',
+  'highlight',
+] as const
 
 /** The attributes whose Changes only the production sees (CONTEXT.md, Change). */
-const PRODUCTION_ONLY_ATTRIBUTES: ReadonlySet<string> = new Set(['audience'])
+const PRODUCTION_ONLY_ATTRIBUTES: ReadonlySet<string> = new Set(['audience', 'highlight'])
 
 /**
  * The Changes between two snapshots of an Event item, null for an item that
@@ -16,10 +24,10 @@ const PRODUCTION_ONLY_ATTRIBUTES: ReadonlySet<string> = new Set(['audience'])
  * it exists; an edit is one Change per attribute that changed, none when
  * nothing did. The date and the time are apart: moving the Passagem de som
  * from 15h to 16h changes only the time; publishing a Draft is a Change of
- * the state. A Change of the Audience only the production sees; who starts
+ * the state. A Change of the Audience or of the Highlight only the production sees; who starts
  * or stops being reached by it notices by the item that shows up or goes
- * away, never by a value struck through. The Audience stays out of the
- * Change of a creation or a removal, which the people it reaches see. The
+ * away, never by a value struck through. The Audience and the Highlight stay
+ * out of the Change of a creation or a removal, which the people it reaches see. The
  * reach of before and of after come from the reach rule
  * (eventItemReach) over the Event, Group members and Participants given,
  * and the people in the item's Fields, which an item write does not change.
@@ -68,13 +76,22 @@ function itemValue(item: EventItemSnapshot | null): ChangeValue {
 }
 
 function valueOf(value: EventItemAttributeValue): ChangeValue {
-  if (value === null || typeof value === 'string') return value
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
   if ('kind' in value) return EventItemAudience.create(value).toValues()
   return { ...value }
 }
 
 function sameValue(a: EventItemAttributeValue, b: EventItemAttributeValue): boolean {
-  if (a === null || b === null || typeof a === 'string' || typeof b === 'string') return a === b
+  if (
+    a === null ||
+    b === null ||
+    typeof a === 'string' ||
+    typeof b === 'string' ||
+    typeof a === 'boolean' ||
+    typeof b === 'boolean'
+  ) {
+    return a === b
+  }
   if ('kind' in a || 'kind' in b) return 'kind' in a && 'kind' in b && sameAudience(a, b)
   return a.name === b.name && a.address === b.address && a.timezone === b.timezone
 }

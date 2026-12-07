@@ -14,6 +14,7 @@ export const EventItemPresenter = {
       place: item.place?.toValues() ?? null,
       state: item.state,
       audience: item.audience.toValues(),
+      highlight: item.highlight,
       createdAt: item.createdAt.toISOString(),
       updatedAt: item.updatedAt.toISOString(),
     }
@@ -38,6 +39,7 @@ function scheduleItemJson(item: ScheduleItem): ScheduleItemJson {
     when: item.when,
     place: item.place,
     state: item.state,
+    highlight: item.highlight,
     fields: item.fields.map(FieldPresenter.scheduleToJson),
   }
 }

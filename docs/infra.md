@@ -65,7 +65,20 @@ DATABASE_URL="$(npx neonctl connection-string dev --project-id patient-bar-43479
   --role-name events_api --database-name events_api)" npx prisma migrate deploy
 ```
 
-Troque `dev` por `main` para produção.
+Para produção, não troque a URL desse comando: por ali nenhum bloqueio vale. Guarde a URL **direta** de produção na `DATABASE_URL_PROD` do `.env` local e escolha o alvo na hora do comando:
+
+```bash
+DB_TARGET=prod npx prisma migrate status
+DB_TARGET=prod npx prisma migrate deploy
+```
+
+- `DB_TARGET` aceita `local` (o padrão, `DATABASE_URL`) ou `prod` (`DATABASE_URL_PROD`); outro valor dá erro. Sem ela nada muda, inclusive no CI e na Vercel.
+- Com `prod` e a `DATABASE_URL_PROD` vazia, o comando para: nunca cai na `DATABASE_URL`.
+- Com a flag, o host e o banco aparecem antes de o comando rodar. Confira-os.
+- Ela vale só para aquele comando. No `.env`, é recusada, e nenhum comando do Prisma roda até ela sair de lá. Não use `export`: ela valeria para o terminal inteiro.
+- Com `prod`, `migrate dev`, `migrate reset`, `db push` e o seed são bloqueados. `db execute`, `migrate resolve` e `studio` não são, e também escrevem no banco.
+- Com a flag, `--url` é recusado, porque trocaria o alvo mostrado. Não use `--config` com outro arquivo: a flag e os bloqueios ficam no `prisma.config.ts`.
+- Só o Prisma a lê: a API, os testes e o `create-super-admin` não mudam. A suíte de integração a esvazia antes de migrar o banco de testes.
 
 A automação vai rodar no GitHub Actions, não no build da Vercel: lá a migration seria aplicada no banco mesmo quando o deploy falhasse depois, e com `framework: null` qualquer `buildCommand` faz a Vercel exigir um diretório `public`. O job precisa da URL **direta**. A implementação e a estratégia para os previews (migrar o `dev`, um branch do Neon por PR ou nada) ficam na PROJ-71.
 

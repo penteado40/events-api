@@ -39,7 +39,7 @@ const INFRASTRUCTURE_LIBRARIES = [
 ]
 
 export default tseslint.config(
-  { ignores: ['dist/', 'coverage/', 'src/generated/'] },
+  { ignores: ['dist/', 'coverage/', 'src/generated/', '.claude/worktrees/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

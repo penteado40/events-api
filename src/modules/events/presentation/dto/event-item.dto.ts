@@ -59,11 +59,14 @@ const audienceSchema = z
     z.strictObject({ kind: z.literal('ALL') }),
     z.strictObject({
       kind: z.literal('SELECTED'),
-      userIds: z.array(z.number().int().positive()).min(1).meta({
-        description:
-          'Os User ids das pessoas escolhidas, só entre os Participants do Event (senão 409 NOT_A_PARTICIPANT). A ordem e as repetições não importam; pelo menos uma pessoa (lista vazia é 400), e para alcançar todos use ALL.',
-        example: [2, 3],
-      }),
+      userIds: z
+        .array(z.number().int().positive())
+        .min(1)
+        .meta({
+          description:
+            'Os User ids das pessoas escolhidas, só entre os Participants do Event (senão 409 NOT_A_PARTICIPANT). A ordem e as repetições não importam; pelo menos uma pessoa (lista vazia é 400), e para alcançar todos use ALL.',
+          example: [2, 3],
+        }),
     }),
   ])
   .meta({

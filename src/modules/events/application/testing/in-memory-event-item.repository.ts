@@ -50,7 +50,8 @@ export class InMemoryEventItemRepository extends EventItemRepository {
       if (!item.audience.userIds.includes(userId)) continue
       const rest = item.audience.userIds.filter((id) => id !== userId)
       // The last one chosen leaving puts the Audience back at "Todos".
-      const audience = rest.length === 0 ? EventItemAudience.all() : EventItemAudience.selected(rest)
+      const audience =
+        rest.length === 0 ? EventItemAudience.all() : EventItemAudience.selected(rest)
       // Rebuilt from its props, as the database row is written apart from the entity.
       this.items.set(item.id, EventItem.restore({ ...propsOf(item), audience }))
     }

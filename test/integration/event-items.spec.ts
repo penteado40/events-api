@@ -349,6 +349,72 @@ describe('Event items and the schedule', () => {
       expect(await itemsSeenBy(viewerToken)).toEqual([itemId])
     })
 
+    it('records a Change of the Audience on each item that loses who leaves, stamping the item', async () => {
+      const second = await createItem({ name: 'Van 2', date: '2026-11-14' })
+      const secondId: number = second.body.data.id
+      // Born in Draft, as the Event is published: released, so it reaches the Viewers.
+      await t
+        .http()
+        .post(`${itemUrl(secondId)}/publish`)
+        .auth(ownerToken, { type: 'bearer' })
+      const untouched = await createItem({ name: 'Show', date: '2026-11-14' })
+      await patch({ audience: { kind: 'SELECTED', userIds: [viewerId, otherViewerId] } })
+      await t
+        .http()
+        .patch(itemUrl(secondId))
+        .auth(ownerToken, { type: 'bearer' })
+        .send({ audience: { kind: 'SELECTED', userIds: [otherViewerId] } })
+      // Frozen for the edits of the production, a Cancelled item still loses who leaves.
+      const cancelled = await t
+        .http()
+        .post(`${itemUrl(secondId)}/cancel`)
+        .auth(ownerToken, { type: 'bearer' })
+      expect(cancelled.status).toBe(200)
+      await testPrisma().change.deleteMany({ where: { eventId } })
+      await testPrisma().eventItem.updateMany({ where: { eventId }, data: { updatedById: null } })
+
+      const removed = await t
+        .http()
+        .delete(`/api/v1/events/${eventId}/participants/${otherViewerId}`)
+        .auth(ownerToken, { type: 'bearer' })
+
+      expect(removed.status).toBe(204)
+      const changes = await testPrisma().change.findMany({
+        where: { eventId, attribute: 'audience' },
+        orderBy: { id: 'asc' },
+      })
+      expect(changes).toEqual([
+        expect.objectContaining({
+          eventItemId: itemId,
+          before: { kind: 'SELECTED', userIds: [viewerId, otherViewerId] },
+          after: { kind: 'SELECTED', userIds: [viewerId] },
+          productionOnly: true,
+          reachBefore: [ownerId, viewerId, otherViewerId],
+          reachAfter: [ownerId, viewerId],
+          createdById: ownerId,
+        }),
+        expect.objectContaining({
+          eventItemId: secondId,
+          before: { kind: 'SELECTED', userIds: [otherViewerId] },
+          after: { kind: 'ALL' },
+          productionOnly: true,
+          reachBefore: [ownerId, otherViewerId],
+          reachAfter: [ownerId, viewerId],
+          createdById: ownerId,
+        }),
+      ])
+      const rows = await testPrisma().eventItem.findMany({
+        where: { eventId },
+        select: { id: true, state: true, updatedById: true },
+        orderBy: { id: 'asc' },
+      })
+      expect(rows).toEqual([
+        { id: itemId, state: 'PUBLISHED', updatedById: ownerId },
+        { id: secondId, state: 'CANCELLED', updatedById: ownerId },
+        { id: untouched.body.data.id, state: 'DRAFT', updatedById: null },
+      ])
+    })
+
     it('answers 400 to an Audience chosen with an empty list, writing nothing', async () => {
       const res = await patch({ audience: { kind: 'SELECTED', userIds: [] } })
 

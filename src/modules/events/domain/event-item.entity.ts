@@ -192,6 +192,19 @@ export class EventItem {
   }
 
   /**
+   * Takes who left the Participants off the Audience chosen; nothing changes
+   * when they were not on it. A Cancelled item loses them too: the freeze
+   * holds the edits of the production, not what follows from the exit, and
+   * the people chosen are always Participants.
+   */
+  dropFromAudience(userId: number, stamp: Stamp): void {
+    const audience = this.props.audience.without(userId)
+    if (audience.equals(this.props.audience)) return
+    this.props.audience = audience
+    this.touch(stamp)
+  }
+
+  /**
    * Releases an Event item in Draft: it starts to reach whom it reaches. Only
    * a Draft is published: a published item is EVENT_ITEM_NOT_DRAFT, and
    * nothing changes.
@@ -227,7 +240,8 @@ export class EventItem {
 
   /**
    * Refuses any write in a Cancelled Event item (EVENT_ITEM_CANCELLED): it is
-   * frozen until uncancelled. Only `uncancel()` writes in a Cancelled item.
+   * frozen until uncancelled. Besides `uncancel()`, only what is not an edit
+   * of the item writes in a Cancelled one: `moveTo()` and `dropFromAudience()`.
    */
   assertWritable(): void {
     if (this.props.state === 'CANCELLED') throw new AppError('EVENT_ITEM_CANCELLED')

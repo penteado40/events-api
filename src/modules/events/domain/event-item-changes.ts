@@ -36,22 +36,23 @@ const PRODUCTION_ONLY_ATTRIBUTES: ReadonlySet<string> = new Set(['audience', 'hi
 export function eventItemChanges(
   before: EventItemSnapshot | null,
   after: EventItemSnapshot | null,
-  reach: ItemReachContext,
+  /** What the reach rule weighs before the change, and after it too unless contextAfter is given. */
+  contextBefore: ItemReachContext,
   /** The User ids in the people Fields of the item (peopleInFields); none for a new item. */
   peopleInFields: readonly number[],
+  /** What it weighs after: must be given when the change moves the Participants too. */
+  contextAfter: ItemReachContext = contextBefore,
 ): NewChange[] {
   const item = after ?? before
   if (item === null) return []
-  const reachOf = (snapshot: EventItemSnapshot | null): number[] =>
-    eventItemReach(snapshot, reach, peopleInFields)
   const change = (attribute: string, from: ChangeValue, to: ChangeValue): NewChange => ({
     eventItemId: item.id,
     attribute,
     before: from,
     after: to,
     productionOnly: PRODUCTION_ONLY_ATTRIBUTES.has(attribute),
-    reachBefore: reachOf(before),
-    reachAfter: reachOf(after),
+    reachBefore: eventItemReach(before, contextBefore, peopleInFields),
+    reachAfter: eventItemReach(after, contextAfter, peopleInFields),
   })
   if (before === null || after === null) {
     return [change('item', itemValue(before), itemValue(after))]

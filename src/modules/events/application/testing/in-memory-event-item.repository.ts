@@ -45,38 +45,8 @@ export class InMemoryEventItemRepository extends EventItemRepository {
     this.items.delete(itemId)
   }
 
-  async removeFromAudiences(eventId: number, userId: number): Promise<void> {
-    for (const item of this.ofEvent(eventId)) {
-      if (!item.audience.userIds.includes(userId)) continue
-      const rest = item.audience.userIds.filter((id) => id !== userId)
-      // The last one chosen leaving puts the Audience back at "Todos".
-      const audience =
-        rest.length === 0 ? EventItemAudience.all() : EventItemAudience.selected(rest)
-      // Rebuilt from its props, as the database row is written apart from the entity.
-      this.items.set(item.id, EventItem.restore({ ...propsOf(item), audience }))
-    }
-  }
-
   /** The Event items of the Event, in the order of creation. Helper for the reader and for assertions. */
   ofEvent(eventId: number): EventItem[] {
     return [...this.items.values()].filter((i) => i.eventId === eventId).sort((a, b) => a.id - b.id)
-  }
-}
-
-function propsOf(item: EventItem) {
-  return {
-    id: item.id,
-    eventId: item.eventId,
-    name: item.name,
-    start: item.start,
-    place: item.place,
-    state: item.state,
-    position: item.position,
-    audience: item.audience,
-    highlight: item.highlight,
-    createdAt: item.createdAt,
-    updatedAt: item.updatedAt,
-    createdById: item.createdById,
-    updatedById: item.updatedById,
   }
 }

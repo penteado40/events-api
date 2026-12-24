@@ -415,6 +415,190 @@ describe('Event items and the schedule', () => {
       ])
     })
 
+    describe('while someone leaves the Participants', () => {
+      type Write = () => PromiseLike<{ status: number }>
+
+      /** How many sessions of this database wait on a lock now. */
+      async function waitingOnLocks(): Promise<number> {
+        const [row] = await testPrisma().$queryRaw<{ count: number }[]>`
+          SELECT count(*)::int AS count FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`
+        return row!.count
+      }
+
+      type Tx = ReturnType<PrismaUnitOfWork['transaction']>
+
+      /**
+       * Holds the Event's row, with the write given in progress on it, while
+       * the writes after it queue up on the locks, in that order, each seen
+       * waiting before the next starts; then commits and lets them go.
+       */
+      async function queueBehindTheEvent(
+        writes: Write[],
+        inProgress: (tx: Tx) => Promise<unknown> = async () => undefined,
+      ): Promise<number[]> {
+        const unitOfWork = t.app.get(PrismaUnitOfWork)
+        let release!: () => void
+        const released = new Promise<void>((resolve) => (release = resolve))
+        let locked!: () => void
+        const hasLocked = new Promise<void>((resolve) => (locked = resolve))
+        const holding = unitOfWork.run(async () => {
+          const tx = unitOfWork.transaction()
+          await tx.$queryRaw`SELECT id FROM events WHERE id = ${eventId} FOR UPDATE`
+          await inProgress(tx)
+          locked()
+          await released
+        })
+        await Promise.race([hasLocked, holding])
+        const queued: Promise<{ status: number }>[] = []
+        try {
+          for (const write of writes) {
+            queued.push(Promise.resolve(write()))
+            await expect.poll(waitingOnLocks, { timeout: 3_000 }).toBe(queued.length)
+          }
+        } finally {
+          release()
+          await holding
+        }
+        return (await Promise.all(queued)).map((res) => res.status)
+      }
+
+      const leave: Write = () =>
+        t
+          .http()
+          .delete(`/api/v1/events/${eventId}/participants/${otherViewerId}`)
+          .auth(ownerToken, { type: 'bearer' })
+
+      const changesOf = (attribute: string) =>
+        testPrisma().change.findMany({ where: { eventId, eventItemId: itemId, attribute } })
+
+      const chosen = async () =>
+        (
+          await testPrisma().eventItemAudienceMember.findMany({
+            where: { eventItemId: itemId },
+            orderBy: { userId: 'asc' },
+          })
+        ).map((member) => member.userId)
+
+      // The write in progress holds only the Event, not the Group: these two fail
+      // if the exit, or the edit, reads the item before it holds the Event.
+      it('takes who leaves off the item as an edit in progress leaves it', async () => {
+        await patch({ audience: { kind: 'SELECTED', userIds: [viewerId, otherViewerId] } })
+        await testPrisma().change.deleteMany({ where: { eventId } })
+
+        const statuses = await queueBehindTheEvent([leave], async (tx) => {
+          await tx.eventItem.update({ where: { id: itemId }, data: { name: 'Van 9' } })
+          await tx.eventItemAudienceMember.create({
+            data: { eventItemId: itemId, userId: ownerId },
+          })
+        })
+
+        expect(statuses).toEqual([204])
+        const row = await testPrisma().eventItem.findUniqueOrThrow({ where: { id: itemId } })
+        expect(row).toMatchObject({ name: 'Van 9', audienceKind: 'SELECTED' })
+        expect(await chosen()).toEqual([ownerId, viewerId])
+        expect(await changesOf('audience')).toEqual([
+          expect.objectContaining({
+            before: { kind: 'SELECTED', userIds: [ownerId, viewerId, otherViewerId] },
+            after: { kind: 'SELECTED', userIds: [ownerId, viewerId] },
+          }),
+        ])
+      })
+
+      it('edits the item as an exit in progress leaves it, never bringing back who left', async () => {
+        await patch({ audience: { kind: 'SELECTED', userIds: [viewerId, otherViewerId] } })
+        await testPrisma().change.deleteMany({ where: { eventId } })
+
+        const statuses = await queueBehindTheEvent([() => patch({ name: 'Van 9' })], async (tx) => {
+          await tx.participant.deleteMany({ where: { eventId, userId: otherViewerId } })
+          await tx.eventItemAudienceMember.deleteMany({
+            where: { eventItemId: itemId, userId: otherViewerId },
+          })
+        })
+
+        expect(statuses).toEqual([200])
+        expect(await chosen()).toEqual([viewerId])
+        expect(await changesOf('name')).toEqual([
+          expect.objectContaining({ after: 'Van 9', reachBefore: [ownerId, viewerId] }),
+        ])
+        expect(await changesOf('audience')).toEqual([])
+      })
+
+      it.each(['edit', 'exit'])(
+        'loses neither the edit of the item nor the exit, with the %s first',
+        async (first) => {
+          await patch({ audience: { kind: 'SELECTED', userIds: [viewerId, otherViewerId] } })
+          await testPrisma().change.deleteMany({ where: { eventId } })
+          const edit: Write = () => patch({ name: 'Van 9' })
+
+          const statuses =
+            first === 'edit'
+              ? await queueBehindTheEvent([edit, leave])
+              : await queueBehindTheEvent([leave, edit])
+
+          expect(statuses).toEqual(first === 'edit' ? [200, 204] : [204, 200])
+          const row = await testPrisma().eventItem.findUniqueOrThrow({ where: { id: itemId } })
+          expect(row).toMatchObject({ name: 'Van 9', audienceKind: 'SELECTED' })
+          expect(await chosen()).toEqual([viewerId])
+          expect(await changesOf('audience')).toEqual([
+            expect.objectContaining({
+              before: { kind: 'SELECTED', userIds: [viewerId, otherViewerId] },
+              after: { kind: 'SELECTED', userIds: [viewerId] },
+              reachBefore: [ownerId, viewerId, otherViewerId],
+              reachAfter: [ownerId, viewerId],
+            }),
+          ])
+          // Who left is reached by the edit only when it came before the exit.
+          const reach = first === 'edit' ? [ownerId, viewerId, otherViewerId] : [ownerId, viewerId]
+          expect(await changesOf('name')).toEqual([
+            expect.objectContaining({
+              before: 'Van 1',
+              after: 'Van 9',
+              reachBefore: reach,
+              reachAfter: reach,
+            }),
+          ])
+        },
+      )
+
+      it.each(['Field', 'exit'])(
+        'loses neither a new people Field of the item nor the exit, with the %s first',
+        async (first) => {
+          await patch({ audience: { kind: 'SELECTED', userIds: [ownerId, otherViewerId] } })
+          await testPrisma().change.deleteMany({ where: { eventId } })
+          const addField: Write = () =>
+            t
+              .http()
+              .post(`${itemUrl(itemId)}/fields`)
+              .auth(ownerToken, { type: 'bearer' })
+              .send({ kind: 'PEOPLE', name: 'Carro 1', people: [{ userId: viewerId }] })
+
+          const statuses =
+            first === 'Field'
+              ? await queueBehindTheEvent([addField, leave])
+              : await queueBehindTheEvent([leave, addField])
+
+          expect(statuses).toEqual(first === 'Field' ? [201, 204] : [204, 201])
+          const people = await testPrisma().eventItemFieldPerson.findMany({
+            where: { field: { eventItemId: itemId } },
+          })
+          expect(people.map((person) => person.userId)).toEqual([viewerId])
+          expect(await chosen()).toEqual([ownerId])
+          // The Viewer in the Field weighs in the reach of the exit only when the Field came first.
+          expect(await changesOf('audience')).toEqual([
+            expect.objectContaining({
+              before: { kind: 'SELECTED', userIds: [ownerId, otherViewerId] },
+              after: { kind: 'SELECTED', userIds: [ownerId] },
+              reachBefore:
+                first === 'Field' ? [ownerId, viewerId, otherViewerId] : [ownerId, otherViewerId],
+              reachAfter: first === 'Field' ? [ownerId, viewerId] : [ownerId],
+            }),
+          ])
+          expect(await changesOf('field')).toHaveLength(1)
+        },
+      )
+    })
+
     it('answers 400 to an Audience chosen with an empty list, writing nothing', async () => {
       const res = await patch({ audience: { kind: 'SELECTED', userIds: [] } })
 

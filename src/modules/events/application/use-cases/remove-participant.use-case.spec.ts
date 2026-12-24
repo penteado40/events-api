@@ -121,7 +121,7 @@ describe('RemoveParticipantUseCase', () => {
 
     expect(items.ofEvent(eventId).map((i) => i.audience.toValues())).toEqual([
       { kind: 'SELECTED', userIds: [DUDA] },
-      { kind: 'SELECTED', userIds: [] },
+      { kind: 'ALL' },
       { kind: 'ALL' },
     ])
     expect(all!.audience.kind).toBe('ALL')

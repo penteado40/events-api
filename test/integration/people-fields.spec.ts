@@ -64,13 +64,12 @@ describe('People Fields of an Event item', () => {
       .send({ name: 'Saída terrestre', date: '2026-11-14', time: '15:00' })
     expect(item.status).toBe(201)
     itemId = item.body.data.id
-    // Only for whom the production chooses: no one, so far.
-    const audience = await t
-      .http()
-      .patch(`/api/v1/events/${eventId}/items/${itemId}`)
-      .auth(ownerToken, { type: 'bearer' })
-      .send({ audience: { kind: 'SELECTED', userIds: [] } })
-    expect(audience.status).toBe(200)
+    // Only for whom the production chooses: no one, so far. The API refuses
+    // an empty list (PROJ-260), so the row is written straight.
+    await testPrisma().eventItem.update({
+      where: { id: itemId },
+      data: { audienceKind: 'SELECTED' },
+    })
     await t
       .http()
       .post(`/api/v1/events/${eventId}/publish`)

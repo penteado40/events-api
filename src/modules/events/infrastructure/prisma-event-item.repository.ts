@@ -110,18 +110,6 @@ export class PrismaEventItemRepository extends EventItemRepository {
   async delete(itemId: number): Promise<void> {
     await this.unitOfWork.client.eventItem.delete({ where: { id: itemId } })
   }
-
-  async removeFromAudiences(eventId: number, userId: number): Promise<void> {
-    await this.unitOfWork.client.eventItemAudienceMember.deleteMany({
-      where: { userId, eventItem: { eventId } },
-    })
-    // Whoever was the last one chosen leaves the Audience back at "Todos":
-    // a list of no one is not an Audience (CONTEXT.md).
-    await this.unitOfWork.client.eventItem.updateMany({
-      where: { eventId, audienceKind: 'SELECTED', audienceMembers: { none: {} } },
-      data: { audienceKind: 'ALL' },
-    })
-  }
 }
 
 /**

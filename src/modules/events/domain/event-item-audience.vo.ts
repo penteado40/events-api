@@ -54,6 +54,17 @@ export class EventItemAudience {
     }
   }
 
+  /**
+   * The Audience once the User left the Participants: "Todos" stays as it is,
+   * a list loses them, and a list whose last one left is "Todos" again, since
+   * a list of no one is not an Audience (CONTEXT.md).
+   */
+  without(userId: number): EventItemAudience {
+    if (!this.userIds.includes(userId)) return this
+    const rest = this.userIds.filter((id) => id !== userId)
+    return rest.length === 0 ? EventItemAudience.all() : EventItemAudience.selected(rest)
+  }
+
   toValues(): EventItemAudienceValues {
     return this.values.kind === 'ALL'
       ? { kind: 'ALL' }

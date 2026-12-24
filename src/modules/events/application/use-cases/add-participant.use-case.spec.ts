@@ -10,6 +10,7 @@ import { FakeGroupDirectory } from '../testing/fake-group-directory.js'
 import { InMemoryChangeRepository } from '../testing/in-memory-change.repository.js'
 import { InMemoryEventItemRepository } from '../testing/in-memory-event-item.repository.js'
 import { InMemoryEventRepository } from '../testing/in-memory-event.repository.js'
+import { InMemoryFieldRepository } from '../testing/in-memory-field.repository.js'
 import { InMemoryParticipantRepository } from '../testing/in-memory-participant.repository.js'
 import { AddParticipantUseCase } from './add-participant.use-case.js'
 
@@ -38,10 +39,12 @@ describe('AddParticipantUseCase', () => {
     participants = new InMemoryParticipantRepository(events)
     changes = new InMemoryChangeRepository()
     unitOfWork = new InMemoryUnitOfWork()
+    const items = new InMemoryEventItemRepository()
     addParticipant = new AddParticipantUseCase({
       directory,
       events,
-      items: new InMemoryEventItemRepository(),
+      items,
+      fields: new InMemoryFieldRepository(items),
       participants,
       changeLog: changes,
       unitOfWork,

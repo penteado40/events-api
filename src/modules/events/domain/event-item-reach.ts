@@ -46,7 +46,7 @@ export function standingOf(actor: EventActor, userId: number, participant: boole
  * not one is reached by no such item; an Audience chosen reaches only the
  * people on its list, which holds only Participants (and, later, Event
  * guests): every path that takes someone off the Participants also takes
- * them off the Audiences chosen (EventItemRepository.removeFromAudiences),
+ * them off the Audiences chosen (EventItem.dropFromAudience),
  * so the list is not checked against the Participants here. Whoever is in
  * a people Field of the item is in its Audience too, while in the Field and
  * a Participant: who left the Event stays in the Field, but out of the

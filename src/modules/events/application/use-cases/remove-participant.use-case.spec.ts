@@ -8,11 +8,13 @@ import { EventItemStart } from '../../domain/event-item-start.vo.js'
 import { EventName } from '../../domain/event-name.vo.js'
 import { EventPeriod } from '../../domain/event-period.vo.js'
 import { EventPlace } from '../../domain/event-place.vo.js'
+import { FieldName, FieldPeople, peopleValue } from '../../domain/field.entity.js'
 import { ANA, MANAUS_PERIOD, SUPER_ADMIN } from '../testing/events-fixtures.js'
 import { FakeGroupDirectory } from '../testing/fake-group-directory.js'
 import { InMemoryChangeRepository } from '../testing/in-memory-change.repository.js'
 import { InMemoryEventItemRepository } from '../testing/in-memory-event-item.repository.js'
 import { InMemoryEventRepository } from '../testing/in-memory-event.repository.js'
+import { InMemoryFieldRepository } from '../testing/in-memory-field.repository.js'
 import { InMemoryParticipantRepository } from '../testing/in-memory-participant.repository.js'
 import { RemoveParticipantUseCase } from './remove-participant.use-case.js'
 
@@ -25,6 +27,7 @@ describe('RemoveParticipantUseCase', () => {
   let directory: FakeGroupDirectory
   let events: InMemoryEventRepository
   let items: InMemoryEventItemRepository
+  let fields: InMemoryFieldRepository
   let participants: InMemoryParticipantRepository
   let changes: InMemoryChangeRepository
   let unitOfWork: InMemoryUnitOfWork
@@ -40,6 +43,7 @@ describe('RemoveParticipantUseCase', () => {
       .addMember(2, 99, 'OWNER')
     events = new InMemoryEventRepository()
     items = new InMemoryEventItemRepository()
+    fields = new InMemoryFieldRepository(items)
     participants = new InMemoryParticipantRepository(events)
     changes = new InMemoryChangeRepository()
     unitOfWork = new InMemoryUnitOfWork()
@@ -47,6 +51,7 @@ describe('RemoveParticipantUseCase', () => {
       directory,
       events,
       items,
+      fields,
       participants,
       changeLog: changes,
       unitOfWork,
@@ -126,6 +131,128 @@ describe('RemoveParticipantUseCase', () => {
     ])
     expect(all!.audience.kind).toBe('ALL')
     expect(unitOfWork.runs()).toBe(1)
+  })
+
+  describe('the Changes of the Audiences', () => {
+    beforeEach(async () => {
+      await participants.create(eventId, [DUDA], { by: null, at: CREATED_AT })
+      const event = await events.findById(eventId)
+      event!.publish({ by: ANA.id, at: CREATED_AT })
+      await events.save(event!)
+    })
+
+    async function itemFor(...chosen: number[]) {
+      const item = await items.create(
+        {
+          eventId,
+          name: EventItemName.create('Van'),
+          start: EventItemStart.create({ date: null, time: null }),
+          place: null,
+          state: 'PUBLISHED',
+          position: 1,
+        },
+        { by: null, at: CREATED_AT },
+      )
+      if (chosen.length > 0) {
+        item.edit(
+          { audience: EventItemAudience.selected(chosen) },
+          { by: SUPER_ADMIN.id, at: CREATED_AT },
+        )
+        await items.save(item)
+      }
+      return item.id
+    }
+
+    const audienceChanges = () => changes.ofEvent(eventId).filter((c) => c.attribute === 'audience')
+
+    it('records one per item whose Audience chosen had who leaves, with the reach of before and of after, and stamps the item', async () => {
+      const both = await itemFor(BIA, DUDA)
+      const onlyBia = await itemFor(BIA)
+      const onlyDuda = await itemFor(DUDA)
+      const all = await itemFor()
+
+      await removeParticipant.execute({ actor: ANA, eventId, userId: BIA })
+
+      expect(changes.ofEvent(eventId).map((c) => c.attribute)).toEqual([
+        'participant',
+        'audience',
+        'audience',
+      ])
+      expect(audienceChanges()).toEqual([
+        {
+          id: expect.any(Number),
+          eventId,
+          eventItemId: both,
+          attribute: 'audience',
+          before: { kind: 'SELECTED', userIds: [BIA, DUDA] },
+          after: { kind: 'SELECTED', userIds: [DUDA] },
+          productionOnly: true,
+          reachBefore: [ANA.id, BIA, DUDA],
+          reachAfter: [ANA.id, DUDA],
+          by: ANA.id,
+          at: NOW,
+        },
+        {
+          id: expect.any(Number),
+          eventId,
+          eventItemId: onlyBia,
+          attribute: 'audience',
+          before: { kind: 'SELECTED', userIds: [BIA] },
+          after: { kind: 'ALL' },
+          productionOnly: true,
+          reachBefore: [ANA.id, BIA],
+          reachAfter: [ANA.id, DUDA],
+          by: ANA.id,
+          at: NOW,
+        },
+      ])
+      const authorOf = async (id: number) => {
+        const item = await items.findInEvent(eventId, id)
+        return [item!.updatedById, item!.updatedAt]
+      }
+      expect(await authorOf(both)).toEqual([ANA.id, NOW])
+      expect(await authorOf(onlyBia)).toEqual([ANA.id, NOW])
+      expect(await authorOf(onlyDuda)).toEqual([SUPER_ADMIN.id, CREATED_AT])
+      expect(await authorOf(all)).toEqual([null, CREATED_AT])
+      expect(unitOfWork.runs()).toBe(1)
+    })
+
+    it('takes who leaves off a Cancelled item too, which stays Cancelled', async () => {
+      const id = await itemFor(BIA, DUDA)
+      const item = await items.findInEvent(eventId, id)
+      item!.cancel({ by: SUPER_ADMIN.id, at: CREATED_AT })
+      await items.save(item!)
+
+      await removeParticipant.execute({ actor: ANA, eventId, userId: BIA })
+
+      const left = await items.findInEvent(eventId, id)
+      expect(left!.audience.toValues()).toEqual({ kind: 'SELECTED', userIds: [DUDA] })
+      expect(left!.state).toBe('CANCELLED')
+      expect(audienceChanges().map((c) => c.eventItemId)).toEqual([id])
+    })
+
+    it('leaves who is also in a people Field of the item out of the reach of after, and keeps the others in it', async () => {
+      const id = await itemFor(BIA, ANA.id)
+      await fields.create(
+        {
+          eventItemId: id,
+          name: FieldName.create('Carro 1'),
+          value: peopleValue(FieldPeople.create([{ userId: BIA }, { userId: DUDA }])),
+          position: 1,
+          highlight: false,
+        },
+        { by: null, at: CREATED_AT },
+      )
+
+      await removeParticipant.execute({ actor: ANA, eventId, userId: BIA })
+
+      expect(audienceChanges()).toEqual([
+        expect.objectContaining({
+          reachBefore: [ANA.id, BIA, DUDA],
+          reachAfter: [ANA.id, DUDA],
+        }),
+      ])
+    })
   })
 
   it('lets the Super admin take an Owner off the list', async () => {

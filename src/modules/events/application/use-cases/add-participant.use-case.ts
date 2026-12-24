@@ -25,11 +25,11 @@ export class AddParticipantUseCase {
       this.deps,
       input.actor,
       input.eventId,
-      async ({ eventId, members, reach, stamp }) => {
+      async ({ event, members, reach, stamp }) => {
         if (!members.some((m) => m.userId === input.userId)) throw new AppError('NOT_FOUND')
-        if (await participants.isParticipant(eventId, input.userId)) return null
-        await participants.create(eventId, [input.userId], stamp)
-        return participantJoined(input.userId, reach)
+        if (await participants.isParticipant(event.id, input.userId)) return []
+        await participants.create(event.id, [input.userId], stamp)
+        return [participantJoined(input.userId, reach)]
       },
     )
   }

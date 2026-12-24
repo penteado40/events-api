@@ -48,9 +48,10 @@ export class InMemoryEventItemRepository extends EventItemRepository {
   async removeFromAudiences(eventId: number, userId: number): Promise<void> {
     for (const item of this.ofEvent(eventId)) {
       if (!item.audience.userIds.includes(userId)) continue
-      const audience = EventItemAudience.selected(
-        item.audience.userIds.filter((id) => id !== userId),
-      )
+      const rest = item.audience.userIds.filter((id) => id !== userId)
+      // The last one chosen leaving puts the Audience back at "Todos".
+      const audience =
+        rest.length === 0 ? EventItemAudience.all() : EventItemAudience.selected(rest)
       // Rebuilt from its props, as the database row is written apart from the entity.
       this.items.set(item.id, EventItem.restore({ ...propsOf(item), audience }))
     }

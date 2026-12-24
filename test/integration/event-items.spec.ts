@@ -334,6 +334,29 @@ describe('Event items and the schedule', () => {
       expect(await itemsSeenBy(viewerToken)).toEqual([itemId])
     })
 
+    it('puts the Audience back at "Todos" when the last one chosen leaves the Participants', async () => {
+      await patch({ audience: { kind: 'SELECTED', userIds: [otherViewerId] } })
+
+      const removed = await t
+        .http()
+        .delete(`/api/v1/events/${eventId}/participants/${otherViewerId}`)
+        .auth(ownerToken, { type: 'bearer' })
+
+      expect(removed.status).toBe(204)
+      const row = await testPrisma().eventItem.findUniqueOrThrow({ where: { id: itemId } })
+      expect(row.audienceKind).toBe('ALL')
+      expect(await testPrisma().eventItemAudienceMember.count()).toBe(0)
+      expect(await itemsSeenBy(viewerToken)).toEqual([itemId])
+    })
+
+    it('answers 400 to an Audience chosen with an empty list, writing nothing', async () => {
+      const res = await patch({ audience: { kind: 'SELECTED', userIds: [] } })
+
+      expect(res.status).toBe(400)
+      const row = await testPrisma().eventItem.findUniqueOrThrow({ where: { id: itemId } })
+      expect(row.audienceKind).toBe('ALL')
+    })
+
     it('answers 400 VALIDATION_ERROR to an Audience of an unknown kind or with no people', async () => {
       expect((await patch({ audience: { kind: 'TEAMS' } })).status).toBe(400)
       expect((await patch({ audience: { kind: 'SELECTED' } })).status).toBe(400)

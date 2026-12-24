@@ -65,7 +65,7 @@ Uma pessoa que vai a um Event. Cada Event tem a sua lista de Participants, um re
 _Avoid_: convidado, integrante (do Event), Attendee
 
 **Audience** (público):
-Quem um Event item alcança, sempre dentro dos Participants e Event guests do Event. Ou é "Todos", que acompanha a lista de Participants (quem entra no Event passa a ser alcançado) e nunca inclui Event guests, ou é uma lista de pessoas escolhidas, montada com Teams, Participants avulsos e Event guests, que não muda sozinha. Quem aparece num Field de pessoas do Event item também está no Audience dele, enquanto estiver no Field (vale para Participants e Event guests; quem está marcado como fora do Event não conta), e o Item lead também, enquanto o for. Uma pessoa só vê os Event items cujo Audience a inclui.
+Quem um Event item alcança, sempre dentro dos Participants e Event guests do Event. Ou é "Todos", que acompanha a lista de Participants (quem entra no Event passa a ser alcançado) e nunca inclui Event guests, ou é uma lista de pessoas escolhidas, montada com Teams, Participants avulsos e Event guests, que não muda sozinha. A lista nunca fica vazia: escolher ninguém é recusado (400), e quando o último escolhido sai dos Participants o Audience volta para "Todos". Quem aparece num Field de pessoas do Event item também está no Audience dele, enquanto estiver no Field (vale para Participants e Event guests; quem está marcado como fora do Event não conta), e o Item lead também, enquanto o for. Uma pessoa só vê os Event items cujo Audience a inclui.
 Não é a plateia de uma apresentação.
 _Avoid_: quem, destinatários, participantes (do item), plateia
 

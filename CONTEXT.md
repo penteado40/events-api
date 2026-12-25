@@ -1,11 +1,11 @@
 # events-api
 
-Plataforma de programação para grupos artísticos: a produção monta cada Event (ensaios, gravações, viagens com atividades e deslocamentos) e cada integrante vê a própria programação. Substituiu, antes de entrar em produção, o desenho anterior de sites de eventos com convidados (RSVP, lista de presentes), que continua na `fawedding-api`.
+Plataforma de programação para grupos artísticos e equipes técnicas de eventos ao vivo: a produção monta cada Event (ensaios, gravações, viagens com atividades e deslocamentos) e cada integrante vê a própria programação. Substituiu, antes de entrar em produção, o desenho anterior de sites de eventos com convidados (RSVP, lista de presentes), que continua na `fawedding-api`.
 
 ## Grupos e eventos
 
 **Group** (grupo):
-A unidade de tenant da plataforma: um grupo artístico (ex.: o Vocal Livre) com os seus integrantes e a sua produção. Todo Event pertence a exatamente um Group.
+A unidade de tenant da plataforma: um grupo artístico (ex.: o Vocal Livre) ou uma equipe técnica com kit próprio (ex.: uma equipe de áudio), com os seus integrantes e a sua produção. Todo Event pertence a exatamente um Group.
 _Avoid_: banda, companhia, coral (são tipos de Group), tenant, organização
 
 **Event** (evento):
@@ -37,15 +37,15 @@ Um lugar que um Group usa com frequência (a sede, o ponto de saída, um aeropor
 _Avoid_: Venue, local (é o que o Event item guarda), endereço
 
 **Field** (campo):
-Uma informação livre dentro de um Event item, com um nome e um valor de um único tipo: texto, pessoas, endereço ou fotos (ex.: "Obs: despachar som", "Carro 1 - EC: Matias, Jacque", a paleta de roupa). A produção escolhe quais Fields cada Event item tem e como se chamam; um Event item pode ter vários, de tipos diferentes, mas um Field nunca mistura tipos. Lista, telefone e link são Fields de texto. Um Field de endereço guarda um endereço em texto livre (sem coordenadas), com a ação "Abrir no mapa", que busca o texto no app de mapas; o nome padrão é "Endereço" e a produção pode mudá-lo. Cada foto de um Field de fotos pode ter uma legenda curta (ex.: "Azul petróleo #1F4E5F" sob a foto da roupa). Um Field de pessoas aceita, além de Users, nomes soltos de quem não tem login (ex.: o motorista local), que só aparecem ali. Um nome solto nunca vira User sozinho: a produção pode vinculá-lo a um User, o que troca o nome por essa pessoa em todos os Fields do Event.
+Uma informação livre dentro de um Event item, com um nome e um valor de um único tipo: texto, pessoas, endereço, fotos ou cases (ex.: "Obs: despachar som", "Carro 1 - EC: Matias, Jacque", a paleta de roupa). A produção escolhe quais Fields cada Event item tem e como se chamam; um Event item pode ter vários, de tipos diferentes, mas um Field nunca mistura tipos. Lista, telefone e link são Fields de texto. Um Field de endereço guarda um endereço em texto livre (sem coordenadas), com a ação "Abrir no mapa", que busca o texto no app de mapas; o nome padrão é "Endereço" e a produção pode mudá-lo. Cada foto de um Field de fotos pode ter uma legenda curta (ex.: "Azul petróleo #1F4E5F" sob a foto da roupa). Um Field de cases guarda os Cases e Equipments que vão naquele Event, copiados do Inventory e ajustáveis só ali, inclusive com avulsos que não estão no Inventory (ex.: uma caixa alugada); mudar o Inventory depois não o altera. Um Field de pessoas aceita, além de Users, nomes soltos de quem não tem login (ex.: o motorista local), que só aparecem ali. Um nome solto nunca vira User sozinho: a produção pode vinculá-lo a um User, o que troca o nome por essa pessoa em todos os Fields do Event.
 _Avoid_: atributo, propriedade, bloco
 
 **Item template** (modelo de item):
-Um Event item de molde de um Group (ex.: "Saída terrestre" com Local em Highlight e os Fields de pessoas Carro 1 e Carro 2), escolhido ao criar um Event item. Traz o nome do item, o Highlight do item, os Fields (com ou sem valor, Highlight e ordem), o Audience ("Todos" ou Teams, que só copiam quem deles está no Event) e o lugar; nunca a data, a hora nem pessoas avulsas. Tudo é copiado: editar o Item template depois não muda nenhum Event item. Um Item template automático cria o seu Event item sozinho em todo Event novo (ex.: "O que levar"). Um Group nasce com os Item templates da plataforma, só com os nomes e tipos dos Fields, e os ajusta como quiser.
+Um Event item de molde de um Group (ex.: "Saída terrestre" com Local em Highlight e os Fields de pessoas Carro 1 e Carro 2), escolhido ao criar um Event item. Traz o nome do item, o Highlight do item, os Fields (com ou sem valor, Highlight e ordem), o Audience ("Todos" ou Teams, que só copiam quem deles está no Event) e o lugar; nunca a data, a hora nem pessoas avulsas. Tudo é copiado: editar o Item template depois não muda nenhum Event item. De um Field de cases, guarda só quais Cases vão, e o Event item recebe o conteúdo que o Inventory tiver no momento da criação. Um Item template automático cria o seu Event item sozinho em todo Event novo (ex.: "O que levar"). Um Group nasce com os Item templates da plataforma, só com os nomes e tipos dos Fields, e os ajusta como quiser.
 _Avoid_: tipo de item (sugere vínculo vivo), template de evento, categoria
 
 **Saved field** (Field salvo):
-Um Field pronto de um Group, com nome, tipo, valor e Highlight (ex.: a paleta Azul, com as fotos e as legendas; o contato da produção), que a produção insere em qualquer Event item a qualquer momento, como cópia: editar o Saved field depois não muda nenhum Event item. Um Item template pode incluí-lo, e então o Event item recebe o valor que ele tiver no momento da criação.
+Um Field pronto de um Group, de qualquer tipo menos cases, com nome, tipo, valor e Highlight (ex.: a paleta Azul, com as fotos e as legendas; o contato da produção), que a produção insere em qualquer Event item a qualquer momento, como cópia: editar o Saved field depois não muda nenhum Event item. Um Item template pode incluí-lo, e então o Event item recebe o valor que ele tiver no momento da criação.
 _Avoid_: paleta (é um Saved field de fotos), preset, valor padrão
 
 **Item lead** (responsável pelo item):
@@ -140,11 +140,15 @@ Os Group members de um Group vistos juntos, a partir do Group: quem está nele e
 _Avoid_: lista de membros, elenco, equipe (Team é outra coisa)
 
 **Team** (equipe):
-Um conjunto de Group members com nome, mantido pelos Owners do Group (ex.: Cantores, Banda, Técnica, Produção; Técnica, quem cuida de som e luz, é outro Team, não a Produção). O Team Produção é só um Team, e quem está nele pode ser Viewer; não se confunde com "a produção", quem edita (Owners e Event managers). A lista de Teams é plana, e uma pessoa pode estar em vários Teams ou em nenhum, independente do papel. Escolher um Team num Audience só copia quem está nele naquele momento: mudar o Team depois não muda nenhum Audience.
+Um conjunto de Group members com nome, mantido pelos Owners do Group (ex.: Cantores, Banda, Técnica, Produção; Técnica, quem cuida de som e luz, é outro Team, não a Produção). O Team Produção é só um Team, e quem está nele pode ser Viewer; não se confunde com "a produção", quem edita (Owners e Event managers). A lista de Teams é plana, e uma pessoa pode estar em vários Teams ou em nenhum, independente do papel. Escolher um Team num Audience só copia quem está nele naquele momento: mudar o Team depois não muda nenhum Audience. Um Team só dá permissão quando é um Technical team.
 _Avoid_: naipe, Section, agrupamento, Grouping, subgrupo
 
+**Technical team** (equipe técnica):
+Um Team que os Owners marcaram como quem cuida do Inventory (ex.: o Team Técnica do Vocal Livre). Um Group pode ter vários ou nenhum; o que vale é a marca, não o nome. Quem está nele vê as especificações e decide as Proposals; quem, além disso, é Owner edita direto. Sem nenhum Owner num Technical team, não há Proposal e os Owners editam direto.
+_Avoid_: Técnica (é o nome de um Team), papel técnico, admin do inventário
+
 **Owner**:
-Group member que responde pelo Group: edita o Group, os Events e os Event items, e adiciona e remove Viewers, Event managers e Event guests. É a produção. Todos os Owners de um Group são iguais: nenhum adiciona, remove ou rebaixa outro Owner, o que só o Super admin faz. Um Owner pode sair ou se rebaixar a Viewer, menos o último. Um Group pode nascer sem Owner, até o Super admin definir o primeiro; depois disso, nunca mais fica sem.
+Group member que responde pelo Group: edita o Group, os Events e os Event items, e adiciona e remove Viewers, Event managers e Event guests. É a produção. Todos os Owners de um Group são iguais (menos no Inventory e nos cases, em que quem não é de um Technical team faz uma Proposal): nenhum adiciona, remove ou rebaixa outro Owner, o que só o Super admin faz. Um Owner pode sair ou se rebaixar a Viewer, menos o último. Um Group pode nascer sem Owner, até o Super admin definir o primeiro; depois disso, nunca mais fica sem.
 _Avoid_: dono (sem qualificador), admin do grupo, produtor, Primary owner (não há hierarquia entre Owners)
 
 **Viewer**:
@@ -167,10 +171,28 @@ _Avoid_: link mágico, convite, link público, Activation link (esse é a primei
 Os vínculos de quem está fazendo a requisição, vistos a partir dele: o papel no Group, por Event se é Participant dele, e os Events de que é Event manager ou Event guest. O Super admin não tem Membership.
 _Avoid_: viewer (Viewer é um papel), papel do usuário, acesso
 
+## Inventário
+
+**Inventory** (inventário):
+O kit de equipamentos de um Group: os seus Cases e Equipments, cadastrados uma vez e copiados para os Fields de cases dos Events. Todos os Group members o veem, mas as especificações (peso e medidas do Case; marca, modelo, consumo e voltagem do Equipment) só os Owners e quem é de um Technical team. Supõe um kit só, que atende um Event por vez: não controla estoque nem avisa se um Case está em dois Events.
+_Avoid_: estoque, patrimônio, set, catálogo
+
+**Case**:
+Um volume físico do Inventory, com uma identificação única no Group (ex.: "Case 1"), modelo, medidas e o peso dele fechado. Dois cases do mesmo modelo são dois Cases. A capa de um instrumento também é um Case.
+_Avoid_: caixa, mala, volume (é a contagem de Cases), hardcase e patola (são modelos)
+
+**Equipment** (equipamento):
+Um tipo de item do Inventory (ex.: "Receptor QLXD4"), cadastrado uma vez, com uma categoria opcional do Group e a quantidade em cada Case ou sem Case; o total é a soma. Um instrumento é um Equipment. Não identifica cada unidade.
+_Avoid_: item (é Event item), material, unidade
+
+**Proposal** (proposta):
+Um pacote de mudanças no Inventory, nos cases de um Item template ou num Field de cases, feito por quem não pode editar direto: um Owner fora do Technical team ou, só no Event item de que é Item lead, um Event manager. Decide quem é do Technical team, Owner ou Viewer (num Event, o Viewer só se o item o alcança), no todo ou linha a linha, de uma vez só. Há no máximo uma aberta em cada lugar, e ela cai se alguém editar aquele lugar direto. Até ser aceita, só quem propôs e quem decide a veem. Avisa na hora, como o Request.
+_Avoid_: Request (é o fio entre uma pessoa e a produção), aprovação, solicitação, rascunho (Draft é outra coisa)
+
 ## Emails
 
 **Email kind** (tipo de email):
-O motivo de um email para um User. Os da conta: Activation link, senha definida ou trocada ("se não foi você…") e recuperação de senha. Os de um Group: Activation link de quem um Owner adicionou ao Group, entrada num Group ou como Event manager de um User já ativo, Guest access link, Notification e aviso de mensagem de Request. Cada pessoa recebe um só email por motivo: o Pending user adicionado ao Group recebe só o Activation link, e o Event guest só o Guest access link. Cada kind tem um texto fixo da plataforma, igual para todos os Groups; o único texto livre é o recado do Owner no "notificar agora". Ninguém recebe aviso de saída (remoção, expiração), e Deactivated users e vínculos removidos ou expirados não recebem email.
+O motivo de um email para um User. Os da conta: Activation link, senha definida ou trocada ("se não foi você…") e recuperação de senha. Os de um Group: Activation link de quem um Owner adicionou ao Group, entrada num Group ou como Event manager de um User já ativo, Guest access link, Notification, aviso de mensagem de Request e aviso de Proposal. Cada pessoa recebe um só email por motivo: o Pending user adicionado ao Group recebe só o Activation link, e o Event guest só o Guest access link. Cada kind tem um texto fixo da plataforma, igual para todos os Groups; o único texto livre é o recado do Owner no "notificar agora". Ninguém recebe aviso de saída (remoção, expiração), e Deactivated users e vínculos removidos ou expirados não recebem email.
 _Avoid_: template (template é a forma, kind é o motivo)
 
 **Email log**:

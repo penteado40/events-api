@@ -38,9 +38,8 @@ export class FakeGroupDirectory extends GroupDirectory {
     return this.members(groupId)
   }
 
-  async ownerSince(groupId: number, userId: number): Promise<Date | null> {
-    const key = `${groupId}:${userId}`
-    return this.roles.get(key) === 'OWNER' ? (this.since.get(key) ?? null) : null
+  async roleSince(groupId: number, userId: number): Promise<Date | null> {
+    return this.since.get(`${groupId}:${userId}`) ?? null
   }
 
   async roleIn(groupId: number, userId: number): Promise<GroupRole | null> {

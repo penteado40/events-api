@@ -6,6 +6,7 @@ import {
   eventNetDifference,
   netDifference,
 } from '../../domain/net-difference.js'
+import { reachDifference } from '../../domain/reach-difference.js'
 import { assembleSchedule } from '../../domain/schedule.js'
 import {
   type MarkedSchedule,
@@ -46,8 +47,10 @@ export interface GetScheduleOutput {
  * Event's own.
  *
  * Each item is marked with what changed in it since the Last seen of who
- * reads, by the net difference; with no Last seen, nothing is. Reading marks
- * nothing as seen: that is MarkLastSeenUseCase, with the seenUpTo given here.
+ * reads, by the net difference; with no Last seen, nothing is. One that started
+ * reaching them since is sealed as new, and those that stopped come apart, as
+ * they last saw them (reachDifference). Reading marks nothing as seen: that is
+ * MarkLastSeenUseCase, with the seenUpTo given here.
  */
 export class GetScheduleUseCase {
   constructor(
@@ -70,20 +73,29 @@ export class GetScheduleUseCase {
     )
     const fields = items.flatMap((item) => fieldsByItem.get(item.id) ?? [])
     const shown = new Set(items.map((item) => item.id))
-    const ownerSince =
-      data.lastSeen && (await this.directory.ownerSince(data.groupId, input.actor.id))
+    const roleSince =
+      data.lastSeen && (await this.directory.roleSince(data.groupId, input.actor.id))
     const changes = data.lastSeen?.changesSince ?? []
     const person = {
       ...standing,
       isSuperAdmin: input.actor.isSuperAdmin,
-      becameOwner: ownerSince !== null && ownerSince >= data.lastSeen!.seenAt,
+      roleChanged: roleSince !== null && roleSince >= data.lastSeen!.seenAt,
     }
     const net = netDifference(changes, person).filter((change) => shown.has(change.eventItemId))
-    const people = new Set([...peopleInFields(fields), ...peopleInNetChanges(net)])
+    const reach = reachDifference(
+      data,
+      { since: changes, earlier: data.lastSeen?.earlierChanges ?? [] },
+      person,
+    )
+    const people = new Set([
+      ...peopleInFields(fields),
+      ...peopleInNetChanges(net),
+      ...peopleInFields(reach.stopped.fields),
+    ])
     const names = await namesOf([...people], this.users)
     const schedule = assembleSchedule({ timezone: data.timezone, items, fields, names })
     return {
-      schedule: markSchedule(schedule, net, names),
+      schedule: markSchedule(schedule, net, reach, names),
       marks: eventNetDifference(changes, person),
       seenUpTo: data.seenUpTo,
     }

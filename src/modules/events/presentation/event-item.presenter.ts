@@ -1,11 +1,12 @@
 import type { EventItemView } from '../application/event-item-view.js'
 import type { GetScheduleOutput } from '../application/use-cases/get-schedule.use-case.js'
 import type { Schedule, ScheduleItem } from '../domain/schedule.js'
-import type { MarkedItem } from '../domain/schedule-marks.js'
+import type { MarkedItem, RemovedItem } from '../domain/schedule-marks.js'
 import type {
   EventItemJson,
   MarkedScheduleItemJson,
   MarkedScheduleJson,
+  RemovedItemJson,
   ScheduleItemJson,
   ScheduleJson,
 } from './dto/event-item.dto.js'
@@ -48,6 +49,7 @@ export const EventItemPresenter = {
         items: day.items.map(markedItemJson),
       })),
       summary: schedule.summary.map(markedItemJson),
+      removed: schedule.removed.map(removedItemJson),
       marks,
       seenUpTo: seenUpTo.toISOString(),
     }
@@ -67,5 +69,16 @@ function scheduleItemJson(item: ScheduleItem): ScheduleItemJson {
 }
 
 function markedItemJson(item: MarkedItem): MarkedScheduleItemJson {
-  return { ...scheduleItemJson(item), marks: item.marks }
+  return { ...scheduleItemJson(item), marks: item.marks, isNew: item.isNew }
+}
+
+function removedItemJson(item: RemovedItem): RemovedItemJson {
+  return {
+    id: item.id,
+    name: item.name,
+    when: item.when,
+    place: item.place,
+    state: item.state,
+    fields: item.fields.map(({ id, kind, name, value }) => ({ id, kind, name, value })),
+  }
 }

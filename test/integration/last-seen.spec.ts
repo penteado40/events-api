@@ -16,6 +16,7 @@ interface ItemJson {
   name: string
   fields: { id: number }[]
   marks: object[]
+  isNew: boolean
 }
 
 /**
@@ -83,6 +84,7 @@ describe('Last seen', () => {
       generalInfo: ItemJson[]
       timeline: { items: ItemJson[] }[]
       summary: ItemJson[]
+      removed: { id: number; name: string }[]
       marks: object[]
       seenUpTo: string
     }
@@ -413,6 +415,111 @@ describe('Last seen', () => {
     expect(await marksOf(ownerToken)).toEqual([])
   })
 
+  describe('of whose role in the Group changed since', () => {
+    let maraId: number
+    let maraToken: string
+    let adminToken: string
+
+    beforeEach(async () => {
+      const mara = await createUser({ name: 'Mara' })
+      maraId = mara.id
+      maraToken = sessionTokenFor(mara)
+      adminToken = sessionTokenFor(await createUser({ role: 'SUPER_ADMIN' }))
+      await createGroupMember({ groupId: await groupId(), userId: maraId, role: 'OWNER' })
+      await createParticipant({ eventId, userId: maraId })
+    })
+
+    const groupId = async () =>
+      (await testPrisma().event.findUniqueOrThrow({ where: { id: eventId } })).groupId
+    const inGroup = async (method: 'post' | 'delete', path: string, body = {}) => {
+      const res = await t
+        .http()
+        [method](`/api/v1/groups/${await groupId()}${path}`)
+        .auth(adminToken, { type: 'bearer' })
+        .send(body)
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300)
+    }
+    const demote = () => inGroup('post', `/owners/${maraId}/demote`)
+    const promote = () => inGroup('post', `/members/${maraId}/promote`)
+    /** Everything the schedule tells of what changed. */
+    const told = async (token = maraToken) => {
+      const { generalInfo, timeline, removed, marks } = await read(token)
+      const items = [...generalInfo, ...timeline.flatMap((day) => day.items)]
+      return {
+        marks: items.flatMap((item) => item.marks),
+        new: items.filter((item) => item.isNew).map((item) => item.name),
+        ghosts: removed.map((item) => item.name),
+        header: marks,
+      }
+    }
+    const NOTHING = { marks: [], new: [], ghosts: [], header: [] }
+    const TIME = [{ attribute: 'time', before: '15:00', after: '16:00' }]
+
+    it('tells an Owner made a Viewer nothing until they open the Event as one', async () => {
+      const draft = await asOwner('post', '/items', { name: 'Bis' })
+      const others = await asOwner('post', '/items', { name: 'Reunião' })
+      await asOwner('post', `/items/${others.id as number}/publish`)
+      await asOwner('patch', `/items/${others.id as number}`, {
+        audience: { kind: 'SELECTED', userIds: [ownerId] },
+      })
+      await open(maraToken)
+      await setTime('16:00')
+      await asOwner('patch', '', { place: 'Belém - PA' })
+      expect(await told()).toMatchObject({ marks: TIME, header: [{ attribute: 'place' }] })
+
+      await demote()
+      // The Draft they had seen comes out: not new to them.
+      await asOwner('post', `/items/${draft.id as number}/publish`)
+      expect(await told()).toEqual(NOTHING)
+      expect((await read(maraToken)).generalInfo.map((item) => item.name)).toEqual(['Bis'])
+
+      await open(maraToken)
+      await setTime('17:00')
+      expect(await told()).toEqual({
+        ...NOTHING,
+        marks: [{ attribute: 'time', before: '16:00', after: '17:00' }],
+      })
+    })
+
+    it('tells nothing to who was demoted and promoted again, and the marks to who opened it after', async () => {
+      await open(maraToken)
+      await setTime('16:00')
+      await demote()
+      await promote()
+      expect(await told()).toEqual(NOTHING)
+
+      await open(maraToken)
+      await setTime('17:00')
+      expect((await told()).marks).toHaveLength(1)
+    })
+
+    it('tells nothing to a Viewer who left the Group and came back, until they open the Event', async () => {
+      await open()
+      await setTime('16:00')
+      expect((await told(viewerToken)).marks).toEqual(TIME)
+      const viewer = await testPrisma().user.findUniqueOrThrow({ where: { id: viewerId } })
+
+      await inGroup('delete', `/viewers/${viewerId}`)
+      await inGroup('post', '/viewers', {
+        email: viewer.email,
+        name: viewer.name,
+        phone: viewer.phone,
+      })
+      expect(await told(viewerToken)).toEqual(NOTHING)
+
+      await open()
+      await setTime('17:00')
+      expect((await told(viewerToken)).marks).toHaveLength(1)
+    })
+
+    it('still tells the Super admin, who is no Group member', async () => {
+      await open(adminToken)
+      await setTime('16:00')
+
+      expect((await told(adminToken)).marks).toEqual(TIME)
+    })
+  })
+
   describe('of a Viewer made an Owner', () => {
     const promote = async () => {
       const { groupId } = await testPrisma().event.findUniqueOrThrow({ where: { id: eventId } })
@@ -548,6 +655,263 @@ describe('Last seen', () => {
     expect(await read()).toMatchObject({
       timeline: [],
       marks: [{ attribute: 'place', before: 'Manaus - AM', after: 'Belém - PA' }],
+    })
+  })
+
+  describe('of the items that start or stop reaching the person', () => {
+    const NOTHING = { new: [], ghosts: [] }
+    /** The names of the items with the seal of new, everywhere they show, and of the ghosts. */
+    const news = async (token = viewerToken) => {
+      const { generalInfo, timeline, summary, removed } = await read(token)
+      const items = [...generalInfo, ...timeline.flatMap((day) => day.items), ...summary]
+      return {
+        new: items.filter((item) => item.isNew).map((item) => item.name),
+        ghosts: removed.map((item) => item.name),
+      }
+    }
+    const chooseOnlyTheOwner = () =>
+      asOwner('patch', `/items/${itemId}`, { audience: { kind: 'SELECTED', userIds: [ownerId] } })
+
+    it('tells nothing on the first opening', async () => {
+      await asOwner('delete', `/items/${itemId}`)
+      const bis = await asOwner('post', '/items', { name: 'Bis' })
+      await asOwner('post', `/items/${bis.id as number}/publish`)
+
+      const { generalInfo, removed } = await read()
+      expect(generalInfo.map((item) => [item.name, item.isNew])).toEqual([['Bis', false]])
+      expect(removed).toEqual([])
+    })
+
+    it('seals an item created and published since, in the Summary too, until the person marks it again', async () => {
+      await open()
+      const bis = await asOwner('post', '/items', { name: 'Bis', highlight: true })
+      expect(await news()).toEqual(NOTHING)
+      await asOwner('post', `/items/${bis.id as number}/publish`)
+
+      expect(await news()).toEqual({ new: ['Bis', 'Bis'], ghosts: [] })
+      // Reading marks nothing as seen.
+      expect(await news()).toEqual({ new: ['Bis', 'Bis'], ghosts: [] })
+      await open()
+      expect(await news()).toEqual(NOTHING)
+    })
+
+    it('leaves as a ghost, only in `removed`, an item whose Audience left them out, as they last saw it', async () => {
+      const place = { name: 'Teatro Amazonas', address: null, timezone: null }
+      await asOwner('patch', `/items/${itemId}`, { place })
+      const fieldsUrl = `/items/${itemId}/fields`
+      const obs = await asOwner('post', fieldsUrl, {
+        kind: 'TEXT',
+        name: 'Obs',
+        value: 'levar crachá',
+        highlight: true,
+      })
+      await open()
+      await setTime('16:00')
+      await chooseOnlyTheOwner()
+      await asOwner('patch', `/items/${itemId}`, { name: 'Reunião', time: '17:00' })
+      await asOwner('patch', `${fieldsUrl}/${obs.id as number}`, { value: 'segredo' })
+      await asOwner('post', fieldsUrl, { kind: 'TEXT', name: 'Cachê', value: 'segredo' })
+
+      expect(await read()).toEqual({
+        generalInfo: [],
+        timeline: [],
+        summary: [],
+        removed: [
+          {
+            id: itemId,
+            name: 'Passagem de som',
+            when: { date: '2026-11-14', time: '15:00', timezone: 'America/Manaus' },
+            place,
+            state: 'PUBLISHED',
+            fields: [{ id: obs.id, kind: 'TEXT', name: 'Obs', value: 'levar crachá' }],
+          },
+        ],
+        marks: [],
+        seenUpTo: expect.any(String) as string,
+      })
+      expect(await news(ownerToken)).toEqual(NOTHING)
+      await open()
+      expect(await news()).toEqual(NOTHING)
+    })
+
+    it('leaves as a ghost a deleted item, with its Fields, for the Viewer and the Owner', async () => {
+      const car = await asOwner('post', `/items/${itemId}/fields`, {
+        kind: 'PEOPLE',
+        name: 'Carro 1',
+        people: [{ userId: viewerId }, { name: 'Seu Raimundo' }],
+      })
+      await open()
+      await open(ownerToken)
+      await asOwner('delete', `/items/${itemId}`)
+
+      for (const token of [viewerToken, ownerToken]) {
+        expect((await read(token)).removed).toEqual([
+          expect.objectContaining({
+            id: itemId,
+            name: 'Passagem de som',
+            fields: [
+              {
+                id: car.id,
+                kind: 'PEOPLE',
+                name: 'Carro 1',
+                value: [{ userId: viewerId, name: 'Vera' }, { name: 'Seu Raimundo' }],
+              },
+            ],
+          }),
+        ])
+      }
+      await open()
+      expect(await news()).toEqual(NOTHING)
+    })
+
+    it('gives the Fields of a deleted item in the order of the production they last saw', async () => {
+      const fieldsUrl = `/items/${itemId}/fields`
+      const ids: number[] = []
+      for (const name of ['Obs', 'Voo', 'Hotel']) {
+        const field = await asOwner('post', fieldsUrl, { kind: 'TEXT', name, value: 'x' })
+        ids.push(field.id as number)
+      }
+      const [obs, voo, hotel] = ids
+      await asOwner('put', `${fieldsUrl}/order`, { fieldIds: [hotel, obs, voo] })
+      await open()
+      await asOwner('put', `${fieldsUrl}/order`, { fieldIds: [voo, obs, hotel] })
+      await asOwner('delete', `/items/${itemId}`)
+
+      const [ghost] = (await read()).removed as unknown as ItemJson[]
+      expect(ghost?.fields.map((field) => field.id)).toEqual([hotel, obs, voo])
+    })
+
+    it('follows a people Field: put in, the item is new; taken out, a ghost', async () => {
+      await chooseOnlyTheOwner()
+      const fieldsUrl = `/items/${itemId}/fields`
+      const car = await asOwner('post', fieldsUrl, { kind: 'PEOPLE', name: 'Carro', people: [] })
+      const setPeople = (people: object[]) =>
+        asOwner('patch', `${fieldsUrl}/${car.id as number}`, { people })
+      await open()
+      await setPeople([{ userId: viewerId }])
+      expect(await news()).toEqual({ new: ['Passagem de som'], ghosts: [] })
+
+      await open()
+      await setPeople([])
+      expect(await news()).toEqual({ new: [], ghosts: ['Passagem de som'] })
+    })
+
+    it('leaves everything as ghosts to who leaves the Participants, and seals everything to who comes in', async () => {
+      await asOwner('post', '/items', { name: 'Rascunho' })
+      await open()
+      await asOwner('delete', `/participants/${viewerId}`)
+      await setTime('16:00')
+      expect(await news()).toEqual({ new: [], ghosts: ['Passagem de som'] })
+
+      await open()
+      await asOwner('put', `/participants/${viewerId}`)
+      expect(await news()).toEqual({ new: ['Passagem de som'], ghosts: [] })
+    })
+
+    it('tells nothing of an item that came and went, or left and came back', async () => {
+      await open()
+      const bis = await asOwner('post', '/items', { name: 'Bis' })
+      await asOwner('post', `/items/${bis.id as number}/publish`)
+      await asOwner('delete', `/items/${bis.id as number}`)
+      await chooseOnlyTheOwner()
+      await asOwner('patch', `/items/${itemId}`, { audience: { kind: 'ALL' } })
+
+      expect(await news()).toEqual(NOTHING)
+    })
+
+    it('seals the items of an Event published since, and keeps one only cancelled where it is', async () => {
+      await asOwner('post', '/items', { name: 'Rascunho' })
+      await testPrisma().event.update({ where: { id: eventId }, data: { state: 'DRAFT' } })
+      await open()
+      await asOwner('post', '/publish')
+      expect(await news()).toEqual({ new: ['Passagem de som'], ghosts: [] })
+
+      await open()
+      await asOwner('post', `/items/${itemId}/cancel`)
+      expect(await news()).toEqual(NOTHING)
+    })
+
+    it('leaves no ghost to who had left the Participants before the item lost them with a Change', async () => {
+      await asOwner('patch', `/items/${itemId}`, {
+        audience: { kind: 'SELECTED', userIds: [ownerId, viewerId] },
+      })
+      await asOwner('delete', `/participants/${viewerId}`)
+      // As it was written until PROJ-258: the exit alone, with no Change of the Audience.
+      const exit = await testPrisma().change.findFirstOrThrow({
+        where: { eventId, attribute: 'audience' },
+        orderBy: { id: 'desc' },
+      })
+      await testPrisma().change.delete({ where: { id: exit.id } })
+      await asOwner('put', `/participants/${viewerId}`)
+      await open()
+      await asOwner('delete', `/items/${itemId}`)
+
+      expect(await news()).toEqual(NOTHING)
+    })
+
+    it('reads the people of a Field kept only by id, as its first Changes were', async () => {
+      const fieldsUrl = `/items/${itemId}/fields`
+      const car = await asOwner('post', fieldsUrl, {
+        kind: 'PEOPLE',
+        name: 'Carro',
+        people: [{ userId: viewerId }],
+      })
+      await testPrisma().change.updateMany({
+        where: { eventId, attribute: 'field' },
+        data: {
+          after: { fieldId: car.id as number, kind: 'PEOPLE', name: 'Carro', value: [viewerId] },
+        },
+      })
+      const beforeTheField = await testPrisma().change.findFirstOrThrow({
+        where: { eventId, attribute: 'item' },
+      })
+      await open()
+      await asOwner('delete', `/items/${itemId}`)
+      expect((await read()).removed).toEqual([
+        expect.objectContaining({
+          fields: [
+            {
+              id: car.id,
+              kind: 'PEOPLE',
+              name: 'Carro',
+              value: [{ userId: viewerId, name: 'Vera' }],
+            },
+          ],
+        }),
+      ])
+
+      // And in the marks, for a Last seen from before it.
+      const bis = await asOwner('post', '/items', { name: 'Bis' })
+      await testPrisma().change.updateMany({
+        where: { eventId, attribute: 'field' },
+        data: { eventItemId: bis.id as number },
+      })
+      await testPrisma().change.updateMany({
+        where: { eventId, eventItemId: bis.id as number, attribute: 'item' },
+        data: { createdAt: new Date(beforeTheField.createdAt.getTime() - 1) },
+      })
+      await testPrisma().lastSeen.deleteMany({ where: { eventId } })
+      await mark({ seenUpTo: beforeTheField.createdAt.toISOString() }, ownerToken).expect(200)
+      expect((await read(ownerToken)).generalInfo[0]?.marks).toEqual([
+        {
+          attribute: 'field',
+          fieldId: car.id,
+          before: null,
+          after: { kind: 'PEOPLE', name: 'Carro', value: [{ userId: viewerId, name: 'Vera' }] },
+        },
+      ])
+    })
+
+    it('seals for the Owner a Draft created since, and leaves one deleted as a ghost', async () => {
+      await open(ownerToken)
+      await open()
+      const bis = await asOwner('post', '/items', { name: 'Bis' })
+      expect(await news(ownerToken)).toEqual({ new: ['Bis'], ghosts: [] })
+
+      await open(ownerToken)
+      await asOwner('delete', `/items/${bis.id as number}`)
+      expect(await news(ownerToken)).toEqual({ new: [], ghosts: ['Bis'] })
+      expect(await news()).toEqual(NOTHING)
     })
   })
 })

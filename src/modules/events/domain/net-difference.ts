@@ -1,6 +1,7 @@
 import type { ChangeValue, NewChange } from './change.js'
 import type { EventStanding } from './event-item-reach.js'
 import type { EventPeriodValues } from './event-period.vo.js'
+import { firstParticipantChange } from './participant-changes.js'
 
 /**
  * Whose net difference it is, by their standing now. The Super admin is no
@@ -9,8 +10,12 @@ import type { EventPeriodValues } from './event-period.vo.js'
  */
 export interface NetDifferencePerson extends Pick<EventStanding, 'userId' | 'production'> {
   isSuperAdmin: boolean
-  /** Whether they were made an Owner after the first of the two instants: until then they saw as a Viewer. */
-  becameOwner: boolean
+  /**
+   * Whether their role in the Group changed after the first of the two
+   * instants, either way, or they joined it (again) since: what they saw until
+   * then, they saw with another standing.
+   */
+  roleChanged: boolean
 }
 
 /** What changed for a person in one attribute of an Event item: the value they last saw and the current one. */
@@ -36,17 +41,18 @@ export interface NetChange {
  * created since included: they saw no value of it to strike through. One that
  * stopped reaching them and came back is compared with what they last saw,
  * when a Change of the item itself tells it. Who was not a Participant at the
- * start saw no item at all, unless they are the production. For who became an
- * Owner in between there is no telling what they saw as a Viewer, so nothing is given:
+ * start saw no item at all, unless they are the production. For whose role
+ * in the Group changed in between (an Owner from a Viewer, or the other way)
+ * there is no telling what they saw with the other one, so nothing is given:
  * better a mark missing until they open the Event again than a value they never saw.
  * An item created, removed, or that starts or stops reaching the person is
- * not told here (PROJ-207); where and when of the Event are in eventNetDifference.
+ * in reachDifference; where and when of the Event are in eventNetDifference.
  */
 export function netDifference(
   changes: readonly NewChange[],
   person: NetDifferencePerson,
 ): NetChange[] {
-  if (person.becameOwner) return []
+  if (person.roleChanged) return []
   if (!person.production && joinedSince(changes, person.userId)) return []
   const seenItems = new Map<number, boolean>()
   const net = new Map<string, NetChange>()
@@ -81,7 +87,7 @@ export function eventNetDifference(
   changes: readonly NewChange[],
   person: NetDifferencePerson,
 ): EventNetChange[] {
-  if (person.becameOwner) return []
+  if (person.roleChanged) return []
   const ofEvent = changes.filter((change) => change.eventItemId === null)
   if (!ofEvent[0] || !reachedBefore(ofEvent[0], person)) return []
   return WHERE_AND_WHEN.flatMap((attribute) => {
@@ -95,10 +101,7 @@ export function eventNetDifference(
 
 /** Whether the first the Changes tell of the person among the Participants is that they came in (participantJoined). */
 function joinedSince(changes: readonly NewChange[], userId: number): boolean {
-  const first = changes.find(
-    ({ attribute, before, after }) =>
-      attribute === 'participant' && (before === userId || after === userId),
-  )
+  const first = firstParticipantChange(changes, userId)
   return first !== undefined && first.before === null
 }
 

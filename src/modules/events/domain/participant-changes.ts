@@ -1,4 +1,4 @@
-import type { NewChange } from './change.js'
+import type { ChangeStep, NewChange } from './change.js'
 
 /**
  * The Change of a User entering the list of Participants of the Event
@@ -29,4 +29,15 @@ function participantChange(
     reachBefore: [...reach],
     reachAfter: [...reach],
   }
+}
+
+/** The first of these Changes, in the order they were made, that has the User come in or leave; undefined when none does. */
+export function firstParticipantChange<T extends ChangeStep>(
+  changes: readonly T[],
+  userId: number,
+): T | undefined {
+  return changes.find(
+    ({ attribute, before, after }) =>
+      attribute === 'participant' && (before === userId || after === userId),
+  )
 }

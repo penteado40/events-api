@@ -1091,6 +1091,7 @@ describe('Event items and the schedule', () => {
         highlight: false,
         fields: [],
         marks: [],
+        isNew: false,
       })
     })
 
@@ -1121,6 +1122,7 @@ describe('Event items and the schedule', () => {
           generalInfo: [],
           timeline: [],
           summary: [],
+          removed: [],
           marks: [],
           seenUpTo: expect.any(String),
         },
@@ -1183,6 +1185,7 @@ describe('Event items and the schedule', () => {
           generalInfo: [],
           timeline: [],
           summary: [],
+          removed: [],
           marks: [],
           seenUpTo: expect.any(String),
         },
@@ -1200,6 +1203,7 @@ describe('Event items and the schedule', () => {
           generalInfo: [],
           timeline: [],
           summary: [],
+          removed: [],
           marks: [],
           seenUpTo: expect.any(String),
         },

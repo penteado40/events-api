@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common'
 import type { Change as ChangeRow } from '../../../generated/prisma/client.js'
 import { PrismaUnitOfWork } from '../../../shared/infrastructure/prisma-unit-of-work.js'
 import {
+  EARLIER_ITEM_ATTRIBUTES,
   type EventScheduleData,
   EventScheduleReader,
 } from '../application/ports/event-schedule-reader.js'
-import type { Change, ChangeValue } from '../domain/change.js'
+import type { Change, ChangeStep, ChangeValue } from '../domain/change.js'
 import { snapshotOf, WITH_AUDIENCE } from './prisma-event-item.repository.js'
 import { cancelledFromOf } from './prisma-event.repository.js'
 import { FIELD_ORDER, fieldSnapshotOf, WITH_PEOPLE } from './prisma-field.repository.js'
@@ -78,8 +79,31 @@ export class PrismaEventScheduleReader extends EventScheduleReader {
       orderBy: { id: 'asc' }, // The order they were written.
     })
     const last = Math.max(seen.seenUpTo.getTime(), ...rows.map((row) => row.createdAt.getTime()))
+    const changedItems = [...new Set(rows.flatMap((row) => row.eventItemId ?? []))]
+    const earlier =
+      changedItems.length === 0
+        ? []
+        : await change.findMany({
+            where: {
+              eventId,
+              createdAt: { lte: seen.seenUpTo },
+              OR: [
+                {
+                  eventItemId: { in: changedItems },
+                  attribute: { in: [...EARLIER_ITEM_ATTRIBUTES] },
+                },
+                { eventItemId: null, attribute: 'participant' },
+              ],
+            },
+            orderBy: { id: 'asc' },
+            select: { eventItemId: true, attribute: true, before: true, after: true },
+          })
     return {
-      lastSeen: { seenAt: seen.seenAt, changesSince: rows.map(changeOf) },
+      lastSeen: {
+        seenAt: seen.seenAt,
+        changesSince: rows.map(changeOf),
+        earlierChanges: earlier.map(stepOf),
+      },
       seenUpTo: new Date(last),
     }
   }
@@ -89,14 +113,34 @@ function changeOf(row: ChangeRow): Change {
   return {
     id: row.id,
     eventId: row.eventId,
-    eventItemId: row.eventItemId,
-    attribute: row.attribute,
-    before: row.before as ChangeValue,
-    after: row.after as ChangeValue,
+    ...stepOf(row),
     productionOnly: row.productionOnly,
     reachBefore: row.reachBefore,
     reachAfter: row.reachAfter,
     by: row.createdById,
     at: row.createdAt,
+  }
+}
+
+function stepOf(row: Pick<ChangeRow, keyof ChangeStep>): ChangeStep {
+  return {
+    eventItemId: row.eventItemId,
+    attribute: row.attribute,
+    before: valueOf(row.attribute, row.before as ChangeValue),
+    after: valueOf(row.attribute, row.after as ChangeValue),
+  }
+}
+
+/**
+ * The value a Change keeps, as they are written now: until PROJ-203 the people
+ * of a Field were kept only by id (`[2, 3]`), and a Change is never edited.
+ */
+function valueOf(attribute: string, value: ChangeValue): ChangeValue {
+  if (attribute !== 'field' || value === null) return value
+  const field = value as { [key: string]: ChangeValue }
+  if (!Array.isArray(field.value)) return value
+  return {
+    ...field,
+    value: field.value.map((one) => (typeof one === 'number' ? { userId: one } : one)),
   }
 }

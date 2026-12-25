@@ -14,9 +14,9 @@ export class InMemoryGroupMemberRepository extends GroupMemberRepository {
     return this.ofGroup(groupId)
   }
 
-  async ownerSince(groupId: number, userId: number): Promise<Date | null> {
-    const isOwner = this.ofGroup(groupId).some((m) => m.userId === userId && m.role === 'OWNER')
-    return isOwner ? (this.stampOf(groupId, userId)?.at ?? null) : null
+  async roleSince(groupId: number, userId: number): Promise<Date | null> {
+    const isMember = this.ofGroup(groupId).some((m) => m.userId === userId)
+    return isMember ? (this.stampOf(groupId, userId)?.at ?? null) : null
   }
 
   /** The in-memory unit of work already runs one unit at a time: no lock to take. */

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { NewChange } from './change.js'
 import { eventNetDifference, netDifference } from './net-difference.js'
 
-const VIEWER = { userId: 2, production: false, isSuperAdmin: false, becameOwner: false }
-const OWNER = { userId: 1, production: true, isSuperAdmin: false, becameOwner: false }
-const SUPER_ADMIN = { userId: 99, production: true, isSuperAdmin: true, becameOwner: false }
+const VIEWER = { userId: 2, production: false, isSuperAdmin: false, roleChanged: false }
+const OWNER = { userId: 1, production: true, isSuperAdmin: false, roleChanged: false }
+const SUPER_ADMIN = { userId: 99, production: true, isSuperAdmin: true, roleChanged: false }
 const EVERYONE = [1, 2]
 const SHOW = 10
 
@@ -219,10 +219,12 @@ describe('netDifference', () => {
     expect(netDifference(changes, OWNER)).toEqual([])
   })
 
-  it('gives nothing to who became an Owner in between, whatever reached them then', () => {
+  it('gives nothing to whose role changed in between, either way, whatever reached them then', () => {
     const changes = [change('time', '15:00', '16:00')]
 
-    expect(netDifference(changes, { ...OWNER, becameOwner: true })).toEqual([])
+    for (const person of [OWNER, VIEWER]) {
+      expect(netDifference(changes, { ...person, roleChanged: true })).toEqual([])
+    }
   })
 
   describe('with the person entering or leaving the Participants', () => {
@@ -304,8 +306,10 @@ describe('eventNetDifference', () => {
     expect(eventNetDifference([joined, moved], VIEWER)).toHaveLength(1)
   })
 
-  it('gives nothing to who became an Owner in between, nor to who was out of the Group', () => {
-    expect(eventNetDifference([moved], { ...OWNER, becameOwner: true })).toEqual([])
+  it('gives nothing to whose role changed in between, either way, nor to who was out of the Group', () => {
+    for (const person of [OWNER, VIEWER]) {
+      expect(eventNetDifference([moved], { ...person, roleChanged: true })).toEqual([])
+    }
     const without = ofEvent('place', 'Manaus', 'Belém', { reachBefore: [1] })
     expect(eventNetDifference([without], VIEWER)).toEqual([])
   })

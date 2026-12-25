@@ -8,7 +8,7 @@ import {
   EVENT_ITEM_PLACE_NAME_MAX_LENGTH,
 } from '../../domain/event-item-place.vo.js'
 import { eventPeriodJsonSchema, timezoneSchema } from './event.dto.js'
-import { fieldJsonSchema, markedFieldJsonSchema } from './field.dto.js'
+import { fieldJsonSchema, markedFieldJsonSchema, removedFieldJsonSchema } from './field.dto.js'
 
 // The domain checks them again (EventItemName, EventItemStart, EventItemPlace); here they are for the 400 and the docs.
 const itemNameSchema = z
@@ -207,9 +207,23 @@ const markedScheduleItemJsonSchema = scheduleItemJsonSchema.extend({
     description:
       'O que mudou no item desde o Last seen da pessoa, só a diferença líquida (mudar e desfazer não marca nada): no máximo uma marca por atributo e uma por Field, com o valor que ela viu por último (before) e o atual (after). Vazio se nada mudou ou se ela ainda não tem Last seen. O que só a produção vê (ordem, Highlight, Audience, Participants) nunca marca. Num cartão do Summary, entre os Fields, só os que o cartão mostra.',
   }),
+  isNew: z.boolean().meta({
+    description:
+      'O selo de novo: o item passou a alcançar a pessoa desde o Last seen dela (publicado, criado, Audience, Field de pessoas, ou ela virou Participant). Para a produção, que já vê o Draft, novo é o item criado desde então, mesmo em Draft. Sempre false se ela ainda não tem Last seen.',
+    example: false,
+  }),
 })
 
 export type MarkedScheduleItemJson = z.infer<typeof markedScheduleItemJsonSchema>
+
+/** An Event item that stopped reaching the person since their Last seen, as they last saw it. */
+const removedItemJsonSchema = scheduleItemJsonSchema.omit({ highlight: true }).extend({
+  fields: z
+    .array(removedFieldJsonSchema)
+    .meta({ description: 'Os Fields do item como a pessoa os viu por último.' }),
+})
+
+export type RemovedItemJson = z.infer<typeof removedItemJsonSchema>
 
 const EVENT_AFTER = 'O valor atual, o mesmo do Event.'
 
@@ -242,6 +256,10 @@ const markedScheduleJsonSchema = z.object({
   summary: z
     .array(markedScheduleItemJsonSchema)
     .meta(scheduleJsonSchema.shape.summary.meta() ?? {}),
+  removed: z.array(removedItemJsonSchema).meta({
+    description:
+      'Os fantasmas: os Event items que alcançavam a pessoa no Last seen dela e deixaram de alcançá-la (o Audience mudou, ela saiu do Field de pessoas ou dos Participants, o item foi apagado), cada um como estava no Last seen: nada do que mudou depois aparece. Vêm só aqui, nunca em generalInfo, timeline ou summary, primeiro os sem data e depois por data e hora, até a pessoa marcar o Last seen de novo. Vazio se não há nenhum ou se ela ainda não tem Last seen.',
+  }),
   marks: z.array(eventMarkJsonSchema).meta({
     description:
       'O que mudou em onde (place) e quando (period, inteiro) do próprio Event desde o Last seen da pessoa, para o cabeçalho, pelas mesmas regras das marcas dos itens: só a diferença líquida, no máximo uma marca de cada. Vale para todo Group member, mesmo quem não é Participant e num Event em Draft. O nome e o estado do Event não marcam. Vazio se nada mudou ou se a pessoa ainda não tem Last seen.',

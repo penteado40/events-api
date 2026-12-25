@@ -16,8 +16,8 @@ export class InProcessGroupDirectory extends GroupDirectory {
     return this.lookup.roleIn(groupId, userId)
   }
 
-  ownerSince(groupId: number, userId: number): Promise<Date | null> {
-    return this.lookup.ownerSince(groupId, userId)
+  roleSince(groupId: number, userId: number): Promise<Date | null> {
+    return this.lookup.roleSince(groupId, userId)
   }
 
   members(groupId: number): Promise<GroupMemberRole[]> {

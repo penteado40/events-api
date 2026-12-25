@@ -1,9 +1,12 @@
 import type { ChangeValue } from './change.js'
 import type { EventItemPlaceValues } from './event-item-place.vo.js'
 import type { EventItemState } from './event-item.entity.js'
-import { type FieldKind, type PersonEntry, usersIn } from './field.entity.js'
+import type { KeptField } from './field-changes.js'
+import { usersIn } from './field.entity.js'
 import type { NetChange } from './net-difference.js'
+import type { ReachDifference } from './reach-difference.js'
 import {
+  assembleSchedule,
   type FieldPerson,
   type Schedule,
   type ScheduleItem,
@@ -38,12 +41,27 @@ export type ItemMark =
       after: MarkedField | null
     }
 
-export type MarkedItem = ScheduleItem & { marks: ItemMark[] }
+export type MarkedItem = ScheduleItem & {
+  marks: ItemMark[]
+  /** Whether it started reaching the person since their Last seen: the seal of new. */
+  isNew: boolean
+}
+
+/**
+ * An Event item that stopped reaching the person since their Last seen, as
+ * they last saw it (CONTEXT.md, Last seen). It never goes to the Summary, so
+ * it says nothing of the Highlight, whose Changes only the production sees.
+ */
+export type RemovedItem = Omit<ScheduleItem, 'highlight' | 'fields'> & {
+  fields: ({ id: number } & MarkedField)[]
+}
 
 export interface MarkedSchedule {
   generalInfo: MarkedItem[]
   timeline: (Omit<TimelineDay, 'items'> & { items: MarkedItem[] })[]
   summary: MarkedItem[]
+  /** The ghosts, apart, so nothing takes one for an item of the schedule. */
+  removed: RemovedItem[]
 }
 
 /**
@@ -51,12 +69,15 @@ export interface MarkedSchedule {
  * items. A card of the Summary shows only the Fields in Highlight, so it has
  * only their marks, beside those of its header: a Field removed marks the item
  * in the General info or the Timeline. What changed in an item that is not in the
- * schedule marks nothing. Pure (ADR-0019).
+ * schedule marks nothing. The items that started reaching the person are
+ * sealed as new, and those that stopped come apart, as they last saw them, the
+ * ones with no date first and then in the order of the Timeline. Pure (ADR-0019).
  */
 export function markSchedule(
   schedule: Schedule,
   net: readonly NetChange[],
-  /** The names of the people in the marks (peopleInNetChanges), by User id. */
+  reach: ReachDifference,
+  /** The names of the people in the marks (peopleInNetChanges) and in the ghosts, by User id. */
   names: ReadonlyMap<number, string>,
 ): MarkedSchedule {
   const marksByItem = new Map<number, ItemMark[]>()
@@ -68,6 +89,7 @@ export function markSchedule(
   const marked = (item: ScheduleItem): MarkedItem => ({
     ...item,
     marks: marksByItem.get(item.id) ?? [],
+    isNew: reach.started.has(item.id),
   })
   const markedCard = (card: ScheduleItem): MarkedItem => {
     const shown = new Set(card.fields.map((field) => field.id))
@@ -81,7 +103,25 @@ export function markSchedule(
     generalInfo: schedule.generalInfo.map(marked),
     timeline: schedule.timeline.map((day) => ({ ...day, items: day.items.map(marked) })),
     summary: schedule.summary.map(markedCard),
+    removed: removedItems(reach.stopped, names),
   }
+}
+
+function removedItems(
+  stopped: ReachDifference['stopped'],
+  names: ReadonlyMap<number, string>,
+): RemovedItem[] {
+  const { generalInfo, timeline } = assembleSchedule({ ...stopped, names })
+  return [...generalInfo, ...timeline.flatMap((day) => day.items)].map(
+    ({ id, name, when, place, state, fields }) => ({
+      id,
+      name,
+      when,
+      place,
+      state,
+      fields: fields.map(({ highlight: _, ...field }) => field),
+    }),
+  )
 }
 
 /** The User ids in the people Fields of the net difference, before and after, once each. */
@@ -93,12 +133,6 @@ export function peopleInNetChanges(net: readonly NetChange[]): number[] {
     ...new Set(fields.flatMap((field) => (field?.kind === 'PEOPLE' ? usersIn(field.value) : []))),
   ]
 }
-
-/** A Field as its Change keeps it (fieldChanges). */
-type KeptField = { fieldId: number; name: string } & (
-  | { kind: Extract<FieldKind, 'TEXT'>; value: string }
-  | { kind: Extract<FieldKind, 'PEOPLE'>; value: PersonEntry[] }
-)
 
 function keptField(value: ChangeValue): KeptField | null {
   return value as KeptField | null

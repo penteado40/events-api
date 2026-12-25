@@ -1,6 +1,14 @@
 import type { EventItemView } from '../application/event-item-view.js'
+import type { GetScheduleOutput } from '../application/use-cases/get-schedule.use-case.js'
 import type { Schedule, ScheduleItem } from '../domain/schedule.js'
-import type { EventItemJson, ScheduleItemJson, ScheduleJson } from './dto/event-item.dto.js'
+import type { MarkedItem } from '../domain/schedule-marks.js'
+import type {
+  EventItemJson,
+  MarkedScheduleItemJson,
+  MarkedScheduleJson,
+  ScheduleItemJson,
+  ScheduleJson,
+} from './dto/event-item.dto.js'
 import { FieldPresenter } from './field.presenter.js'
 
 export const EventItemPresenter = {
@@ -30,6 +38,20 @@ export const EventItemPresenter = {
       summary: schedule.summary.map(scheduleItemJson),
     }
   },
+
+  /** The schedule as a person reads it: with the marks since their Last seen. */
+  markedScheduleToJson({ schedule, marks, seenUpTo }: GetScheduleOutput): MarkedScheduleJson {
+    return {
+      generalInfo: schedule.generalInfo.map(markedItemJson),
+      timeline: schedule.timeline.map((day) => ({
+        date: day.date,
+        items: day.items.map(markedItemJson),
+      })),
+      summary: schedule.summary.map(markedItemJson),
+      marks,
+      seenUpTo: seenUpTo.toISOString(),
+    }
+  },
 }
 
 function scheduleItemJson(item: ScheduleItem): ScheduleItemJson {
@@ -42,4 +64,8 @@ function scheduleItemJson(item: ScheduleItem): ScheduleItemJson {
     highlight: item.highlight,
     fields: item.fields.map(FieldPresenter.scheduleToJson),
   }
+}
+
+function markedItemJson(item: MarkedItem): MarkedScheduleItemJson {
+  return { ...scheduleItemJson(item), marks: item.marks }
 }

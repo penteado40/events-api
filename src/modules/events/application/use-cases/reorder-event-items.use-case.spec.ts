@@ -53,7 +53,7 @@ describe('ReorderEventItemsUseCase', () => {
       events,
       items,
       new InMemoryParticipantRepository(events),
-    ).load(eventId)
+    ).load(eventId, ANA.id)
     return assembleSchedule({ ...data!, names: new Map() })
   }
 

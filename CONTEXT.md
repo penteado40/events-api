@@ -98,7 +98,7 @@ As Changes de um Event, enquanto ele existir. A produção vê todas; cada outra
 _Avoid_: auditoria, Timeline (é a programação), histórico de email
 
 **Last seen** (visto até):
-Até onde uma pessoa já viu as Changes de um Event, marcado quando ela abre o Event. Para ela, o que mudou depois aparece no card: o valor que ela viu por último riscado ao lado do atual (só a diferença líquida, nunca os passos intermediários), o Event item que passou a alcançá-la como novo e o que deixou de alcançá-la como removido, só com o que ela já via, até ela abrir o Event de novo. O que estava em Draft nunca aparece riscado, só como novo ao ser publicado.
+Até onde uma pessoa já viu as Changes de um Event, marcado quando ela abre o Event. Para ela, o que mudou depois aparece no card: o valor que ela viu por último riscado ao lado do atual (só a diferença líquida, nunca os passos intermediários), o Event item que passou a alcançá-la como novo e o que deixou de alcançá-la como removido, só com o que ela já via, até ela abrir o Event de novo. Onde e quando do Event aparecem riscados do mesmo jeito no cabeçalho, para todos que veem o Event, mesmo em Draft. Quem fez a mudança também a vê riscada, até abrir o Event de novo. Para quem não é da produção, o Event item que estava em Draft nunca aparece riscado, só como novo ao ser publicado; a produção, que já vê o Draft, vê riscado também o que muda nele, inclusive a passagem de Draft a publicado.
 _Avoid_: lido, notificado, visualizado
 
 **Notification** (notificação):

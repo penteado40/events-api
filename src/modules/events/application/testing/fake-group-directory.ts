@@ -5,15 +5,18 @@ import { GroupDirectory } from '../ports/group-directory.js'
 export class FakeGroupDirectory extends GroupDirectory {
   private readonly groups = new Set<number>()
   private readonly roles = new Map<string, GroupRole>()
+  private readonly since = new Map<string, Date>()
 
   addGroup(groupId: number): this {
     this.groups.add(groupId)
     return this
   }
 
-  addMember(groupId: number, userId: number, role: GroupRole): this {
+  /** `since`: when they got the role; long ago unless given. */
+  addMember(groupId: number, userId: number, role: GroupRole, since = new Date(0)): this {
     this.groups.add(groupId)
     this.roles.set(`${groupId}:${userId}`, role)
+    this.since.set(`${groupId}:${userId}`, since)
     return this
   }
 
@@ -33,6 +36,11 @@ export class FakeGroupDirectory extends GroupDirectory {
   /** The in-memory unit of work already runs one unit at a time: no lock to take. */
   async lockMembers(groupId: number): Promise<GroupMemberRole[]> {
     return this.members(groupId)
+  }
+
+  async ownerSince(groupId: number, userId: number): Promise<Date | null> {
+    const key = `${groupId}:${userId}`
+    return this.roles.get(key) === 'OWNER' ? (this.since.get(key) ?? null) : null
   }
 
   async roleIn(groupId: number, userId: number): Promise<GroupRole | null> {

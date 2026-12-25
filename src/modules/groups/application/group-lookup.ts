@@ -34,6 +34,11 @@ export class GroupLookup {
     return member?.role ?? null
   }
 
+  /** Since when the User is an Owner of the Group; null when they are not one. */
+  async ownerSince(groupId: number, userId: number): Promise<Date | null> {
+    return this.groupMembers.ownerSince(groupId, userId)
+  }
+
   /** Every Group member of the Group (Owners and Viewers), with their role, in the order they joined. */
   async members(groupId: number): Promise<GroupMemberRole[]> {
     return (await this.groupMembers.findByGroup(groupId)).map(memberRole)

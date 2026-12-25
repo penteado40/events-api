@@ -384,7 +384,12 @@ describe('Events', () => {
         .auth(token, { type: 'bearer' })
 
     it('lets an Owner publish an Event in Draft, as its Author, with the Change of state', async () => {
-      const event = await createEvent({ groupId, name: 'Shows em Manaus', ...MANAUS_PERIOD })
+      const event = await createEvent({
+        groupId,
+        name: 'Shows em Manaus',
+        createdAt: new Date('2026-10-01T12:00:00.000Z'),
+        ...MANAUS_PERIOD,
+      })
 
       const res = await publish(event.id, ownerToken)
 

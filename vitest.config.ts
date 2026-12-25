@@ -9,7 +9,7 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['src/**/*.spec.ts', 'test/architecture/**/*.spec.ts'],
+          include: ['src/**/*.spec.ts', 'prisma/**/*.spec.ts', 'test/architecture/**/*.spec.ts'],
           testTimeout: 30_000,
         },
       },

@@ -130,6 +130,7 @@ With `DOCS_ENABLED=true`, open `http://localhost:3000/api/v1/docs`. With `CLERK_
 | `NODE_ENV` | `development`, `test` or `production`. Production hides internal error messages and closes CORS. |
 | `PORT` | Local port (default `3000`) |
 | `DATABASE_URL` | PostgreSQL connection (the pooled URL on Neon) |
+| `DATABASE_URL_PROD` | Optional, local only; the direct production URL, used only by Prisma commands run with `DB_TARGET=prod` ([`docs/infra.md`](docs/infra.md#migrations)) |
 | `DATABASE_URL_TEST` | Database for the integration tests; it is truncated before each test file |
 | `SHADOW_DATABASE_URL` | Optional; only for the migration drift check |
 | `CLERK_SECRET_KEY` | Verifies the Clerk session tokens; required in production (the tests use a fake) |

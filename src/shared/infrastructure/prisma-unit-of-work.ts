@@ -33,6 +33,19 @@ export class PrismaUnitOfWork extends UnitOfWork {
     return tx
   }
 
+  /**
+   * Runs reads that must agree with one another over one snapshot of the
+   * database: a write that commits meanwhile is in none of them. Inside a unit
+   * already running, they join it, with its isolation.
+   */
+  async readSnapshot<T>(read: () => Promise<T>): Promise<T> {
+    if (this.current.getStore()) return read()
+    return this.prisma.$transaction((tx) => this.current.run(tx, read), {
+      ...TRANSACTION_OPTIONS,
+      isolationLevel: 'RepeatableRead',
+    })
+  }
+
   async run<T>(work: () => Promise<T>): Promise<T> {
     if (this.current.getStore()) return work()
     return this.prisma.$transaction((tx) => this.current.run(tx, work), TRANSACTION_OPTIONS)

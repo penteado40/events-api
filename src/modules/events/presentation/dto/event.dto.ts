@@ -39,17 +39,20 @@ const EventPeriodSchema = z.strictObject({
   }),
 })
 
+/** The period of an Event as a response carries it. */
+export const eventPeriodJsonSchema = z.object({
+  startDate: z.iso.date().meta({ example: '2026-11-13' }),
+  endDate: z.iso.date().meta({ example: '2026-11-16' }),
+  timezone: z.string().meta({ example: 'America/Manaus' }),
+})
+
 /** Public shape of an Event. */
 const EventJsonSchema = z.object({
   id: z.number().int().meta({ example: 1 }),
   groupId: z.number().int().meta({ example: 1 }),
   name: z.string().meta({ example: 'Shows em Manaus' }),
   place: z.string().meta({ example: 'Manaus - AM' }),
-  period: z.object({
-    startDate: z.iso.date().meta({ example: '2026-11-13' }),
-    endDate: z.iso.date().meta({ example: '2026-11-16' }),
-    timezone: z.string().meta({ example: 'America/Manaus' }),
-  }),
+  period: eventPeriodJsonSchema,
   state: z.enum(EVENT_STATES).meta({
     description:
       'DRAFT: nasce assim, e todo Group member vê onde e quando; PUBLISHED: publicado pela produção; CANCELLED: não vai mais acontecer; continua visível e congelado até ser descancelado, quando volta ao estado de antes.',

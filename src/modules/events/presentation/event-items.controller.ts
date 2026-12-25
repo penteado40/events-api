@@ -15,6 +15,7 @@ import { CreateEventItemUseCase } from '../application/use-cases/create-event-it
 import { DeleteEventItemUseCase } from '../application/use-cases/delete-event-item.use-case.js'
 import { EditEventItemUseCase } from '../application/use-cases/edit-event-item.use-case.js'
 import { GetScheduleUseCase } from '../application/use-cases/get-schedule.use-case.js'
+import { MarkLastSeenUseCase } from '../application/use-cases/mark-last-seen.use-case.js'
 import { PublishEventItemUseCase } from '../application/use-cases/publish-event-item.use-case.js'
 import { ReorderEventItemsUseCase } from '../application/use-cases/reorder-event-items.use-case.js'
 import { UncancelEventItemUseCase } from '../application/use-cases/uncancel-event-item.use-case.js'
@@ -22,6 +23,9 @@ import {
   CreateEventItemDto,
   EditEventItemDto,
   EventItemResponseDto,
+  LastSeenResponseDto,
+  MarkedScheduleResponseDto,
+  MarkLastSeenDto,
   ReorderEventItemsDto,
   ScheduleResponseDto,
 } from './dto/event-item.dto.js'
@@ -39,6 +43,7 @@ export class EventItemsController {
     private readonly uncancelEventItemUseCase: UncancelEventItemUseCase,
     private readonly getScheduleUseCase: GetScheduleUseCase,
     private readonly reorderEventItemsUseCase: ReorderEventItemsUseCase,
+    private readonly markLastSeenUseCase: MarkLastSeenUseCase,
   ) {}
 
   @Post('items')
@@ -192,15 +197,37 @@ export class EventItemsController {
   @ApiOperation({
     summary: 'Ler a programação do Event',
     description:
-      'Um Group member ou o Super admin lê a programação do Event, só com os itens que o alcançam (a regra de alcance): o Super admin e os Owners veem todos, e um Viewer, só os publicados e os cancelados de um Event publicado de que é Participant; para o Viewer que não é Participant, ou num Event em Draft, a programação vem vazia (onde e quando são do Event). A programação tem a General info (itens sem data, na ordem da produção) e a Timeline (só os dias com itens, em ordem de data, mesmo fora do período; em cada dia, primeiro os sem hora, na ordem da produção, depois os com hora, pela hora e, na mesma hora, na ordem da produção). O dia de um item é a data dele no calendário. Cada item traz o estado: DRAFT (só os Owners o veem), PUBLISHED ou CANCELLED (continua na programação, com o selo de cancelado). Cada item traz os Fields dele, na ordem da produção, cada um dizendo se está em Highlight. O Summary vem junto: um cartão por item da programação que tenha algum Field com Highlight, só com esses Fields, primeiro os da General info e depois os da Timeline, na mesma ordem; um item que não alcança a pessoa nunca entra nele. Quem não é Group member do Group recebe 404.',
+      'Um Group member ou o Super admin lê a programação do Event, só com os itens que o alcançam (a regra de alcance): o Super admin e os Owners veem todos, e um Viewer, só os publicados e os cancelados de um Event publicado de que é Participant; para o Viewer que não é Participant, ou num Event em Draft, a programação vem vazia (onde e quando são do Event). A programação tem a General info (itens sem data, na ordem da produção) e a Timeline (só os dias com itens, em ordem de data, mesmo fora do período; em cada dia, primeiro os sem hora, na ordem da produção, depois os com hora, pela hora e, na mesma hora, na ordem da produção). O dia de um item é a data dele no calendário. Cada item traz o estado: DRAFT (só os Owners o veem), PUBLISHED ou CANCELLED (continua na programação, com o selo de cancelado). Cada item traz os Fields dele, na ordem da produção, cada um dizendo se está em Highlight. O Summary vem junto: um cartão por item da programação que tenha algum Field com Highlight, só com esses Fields, primeiro os da General info e depois os da Timeline, na mesma ordem; um item que não alcança a pessoa nunca entra nele. Cada item traz em `marks` o que mudou nele desde o Last seen de quem lê, com o valor que a pessoa viu por último e o atual; sem Last seen (primeira abertura), não há marcas. O `marks` da raiz diz o mesmo de onde e quando do Event, para o cabeçalho, a todo Group member. Quem virou Owner depois do próprio Last seen não vê marcas até marcá-lo de novo. A leitura não marca nada como visto: quando a pessoa abre o Event, o app manda o `seenUpTo` daqui para POST /events/:id/last-seen. Quem não é Group member do Group recebe 404.',
   })
-  @ApiOkResponse({ type: ScheduleResponseDto })
+  @ApiOkResponse({ type: MarkedScheduleResponseDto })
   @ApiErrors('NOT_FOUND')
   async schedule(
     @CurrentUser() actor: User,
     @Param('id', ParseIdPipe) eventId: number,
-  ): Promise<ScheduleResponseDto> {
-    const schedule = await this.getScheduleUseCase.execute({ actor, eventId })
-    return { data: EventItemPresenter.scheduleToJson(schedule) }
+  ): Promise<MarkedScheduleResponseDto> {
+    const reading = await this.getScheduleUseCase.execute({ actor, eventId })
+    return { data: EventItemPresenter.markedScheduleToJson(reading) }
+  }
+
+  @Post('last-seen')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Marcar o Last seen do Event',
+    description:
+      'Quem lê o Event (um Group member ou o Super admin) marca o próprio Last seen, ao abrir o Event, com o `seenUpTo` da leitura da programação: as marcas até ali somem da próxima leitura, e o que mudou depois dela continua marcado. O Last seen nunca volta para trás: um `seenUpTo` mais antigo que o guardado não muda nada, e a resposta traz o guardado. Vale também num Event Cancelled e não gera Change. Quem não é Group member do Group recebe 404.',
+  })
+  @ApiOkResponse({ type: LastSeenResponseDto })
+  @ApiErrors('NOT_FOUND')
+  async markLastSeen(
+    @CurrentUser() actor: User,
+    @Param('id', ParseIdPipe) eventId: number,
+    @Body() body: MarkLastSeenDto,
+  ): Promise<LastSeenResponseDto> {
+    const { seenUpTo } = await this.markLastSeenUseCase.execute({
+      actor,
+      eventId,
+      seenUpTo: new Date(body.seenUpTo),
+    })
+    return { data: { seenUpTo: seenUpTo.toISOString() } }
   }
 }

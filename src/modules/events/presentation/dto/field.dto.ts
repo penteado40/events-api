@@ -91,6 +91,9 @@ export const fieldJsonSchema = z.object({
 
 export type FieldJson = z.infer<typeof fieldJsonSchema>
 
+/** A Field as a mark shows it, before or after: its type, name and value. */
+export const markedFieldJsonSchema = fieldJsonSchema.omit({ id: true, highlight: true })
+
 /** A Field as a write returns it. */
 const fieldWriteJsonSchema = fieldJsonSchema.extend({
   eventItemId: z.number().int().meta({ example: 1 }),

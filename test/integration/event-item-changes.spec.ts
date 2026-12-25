@@ -64,6 +64,7 @@ describe('Changes of an Event item', () => {
         startDate: '2026-11-13',
         endDate: '2026-11-16',
         timezone: 'America/Manaus',
+        createdAt: new Date('2026-10-01T12:00:00.000Z'),
       })
     ).id
   })
@@ -132,7 +133,8 @@ describe('Changes of an Event item', () => {
         reachBefore: [ownerId],
         reachAfter: [ownerId],
         createdById: ownerId,
-        createdAt: NOW,
+        // After the creation, whose instant is the same on this clock: the Changes keep their order.
+        createdAt: new Date(NOW.getTime() + 1),
       }),
     ])
   })
@@ -180,6 +182,10 @@ describe('Changes of an Event item', () => {
             .transaction()
             .change.count({ where: { eventId: id } })
           throw new Error('forced failure after writing the Changes')
+        }
+
+        lastInstant(id: number): Promise<Date | null> {
+          return changeLog.lastInstant(id)
         }
       })()
     })

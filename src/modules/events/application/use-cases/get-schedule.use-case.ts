@@ -1,7 +1,17 @@
 import { AppError } from '../../../../shared/domain/app-error.js'
 import { standingOf, eventItemReaches } from '../../domain/event-item-reach.js'
 import { type FieldSnapshot, peopleInFields } from '../../domain/field.entity.js'
-import { assembleSchedule, type Schedule } from '../../domain/schedule.js'
+import {
+  type EventNetChange,
+  eventNetDifference,
+  netDifference,
+} from '../../domain/net-difference.js'
+import { assembleSchedule } from '../../domain/schedule.js'
+import {
+  type MarkedSchedule,
+  markSchedule,
+  peopleInNetChanges,
+} from '../../domain/schedule-marks.js'
 import type { ActingUser } from '../actor.js'
 import { requireEventsReader } from '../event-access.js'
 import type { EventScheduleReader } from '../ports/event-schedule-reader.js'
@@ -14,7 +24,13 @@ export interface GetScheduleInput {
   eventId: number
 }
 
-export type GetScheduleOutput = Schedule
+export interface GetScheduleOutput {
+  schedule: MarkedSchedule
+  /** What changed in where and when of the Event since the Last seen of who reads it, for its header. */
+  marks: EventNetChange[]
+  /** How far this reading goes in the Changes of the Event: what marking the Last seen takes. */
+  seenUpTo: Date
+}
 
 /**
  * A Group member, or the Super admin, reads the schedule of an Event: the
@@ -28,6 +44,10 @@ export type GetScheduleOutput = Schedule
  * only the published and Cancelled ones of a published Event they are a
  * Participant of, and so an empty schedule otherwise: where and when are the
  * Event's own.
+ *
+ * Each item is marked with what changed in it since the Last seen of who
+ * reads, by the net difference; with no Last seen, nothing is. Reading marks
+ * nothing as seen: that is MarkLastSeenUseCase, with the seenUpTo given here.
  */
 export class GetScheduleUseCase {
   constructor(
@@ -37,7 +57,7 @@ export class GetScheduleUseCase {
   ) {}
 
   async execute(input: GetScheduleInput): Promise<GetScheduleOutput> {
-    const data = await this.reader.load(input.eventId)
+    const data = await this.reader.load(input.eventId, input.actor.id)
     if (!data) throw new AppError('NOT_FOUND')
     const actor = await requireEventsReader(input.actor, data.groupId, this.directory)
     const standing = standingOf(actor, input.actor.id, data.participants.includes(input.actor.id))
@@ -49,7 +69,23 @@ export class GetScheduleUseCase {
       eventItemReaches(item, data, standing, peopleInFields(fieldsByItem.get(item.id) ?? [])),
     )
     const fields = items.flatMap((item) => fieldsByItem.get(item.id) ?? [])
-    const names = await namesOf(peopleInFields(fields), this.users)
-    return assembleSchedule({ timezone: data.timezone, items, fields, names })
+    const shown = new Set(items.map((item) => item.id))
+    const ownerSince =
+      data.lastSeen && (await this.directory.ownerSince(data.groupId, input.actor.id))
+    const changes = data.lastSeen?.changesSince ?? []
+    const person = {
+      ...standing,
+      isSuperAdmin: input.actor.isSuperAdmin,
+      becameOwner: ownerSince !== null && ownerSince >= data.lastSeen!.seenAt,
+    }
+    const net = netDifference(changes, person).filter((change) => shown.has(change.eventItemId))
+    const people = new Set([...peopleInFields(fields), ...peopleInNetChanges(net)])
+    const names = await namesOf([...people], this.users)
+    const schedule = assembleSchedule({ timezone: data.timezone, items, fields, names })
+    return {
+      schedule: markSchedule(schedule, net, names),
+      marks: eventNetDifference(changes, person),
+      seenUpTo: data.seenUpTo,
+    }
   }
 }

@@ -101,11 +101,14 @@ model User {
   updatedFields          EventItemField[]          @relation("EventItemFieldUpdated")
   createdFieldPeople     EventItemFieldPerson[]    @relation("EventItemFieldPersonCreated")
   updatedFieldPeople     EventItemFieldPerson[]    @relation("EventItemFieldPersonUpdated")
+  createdLastSeen        LastSeen[]                @relation("LastSeenCreated")
+  updatedLastSeen        LastSeen[]                @relation("LastSeenUpdated")
 
   groupMembers    GroupMember[]             @relation("GroupMemberUser")
   participants    Participant[]             @relation("ParticipantUser")
   audienceMembers EventItemAudienceMember[] @relation("EventItemAudienceMemberUser")
   fieldPeople     EventItemFieldPerson[]    @relation("EventItemFieldPersonUser")
+  lastSeen        LastSeen[]                @relation("LastSeenUser")
 
   @@map("users")
 }
@@ -147,6 +150,8 @@ model Group {
 }
 
 // The tie between a User and a Group, with their role. Part of the Group's roster aggregate.
+// updatedAt moves only with the role (or on joining): events reads it as since
+// when an Owner is one (GroupMemberRepository.ownerSince).
 model GroupMember {
   id          Int       @id @default(autoincrement())
   groupId     Int
@@ -212,6 +217,7 @@ model Event {
   changes      Change[]
   items        EventItem[]
   participants Participant[]
+  lastSeen     LastSeen[]
 
   @@index([groupId, startDate])
   @@map("events")
@@ -388,4 +394,29 @@ model Participant {
   @@unique([eventId, userId])
   @@index([userId])
   @@map("participants")
+}
+
+// How far a User has seen the Changes of an Event (Last seen): what changed
+// after it is marked in their schedule. It only goes forward. A record of use,
+// not an edit (ADR-0013): moving it writes seenUpTo and seenAt alone, so
+// updatedAt is not @updatedAt here.
+model LastSeen {
+  id          Int      @id @default(autoincrement())
+  eventId     Int
+  userId      Int
+  seenUpTo    DateTime // The instant of the last Change seen
+  seenAt      DateTime // When they last marked it, with nothing newer already seen; tells what they were by then (an Owner or not)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now())
+  createdById Int? // Author (ADR-0013): the User who opened the Event
+  updatedById Int?
+  createdBy   User?    @relation("LastSeenCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy   User?    @relation("LastSeenUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation("LastSeenUser", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@map("last_seen")
 }

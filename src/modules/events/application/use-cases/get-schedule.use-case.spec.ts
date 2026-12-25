@@ -11,10 +11,12 @@ import { FieldName } from '../../domain/field.entity.js'
 import { ANA, MANAUS_PERIOD, SUPER_ADMIN } from '../testing/events-fixtures.js'
 import { FakeGroupDirectory } from '../testing/fake-group-directory.js'
 import { FakeUserDirectory } from '../testing/fake-user-directory.js'
+import { InMemoryChangeRepository } from '../testing/in-memory-change.repository.js'
 import { InMemoryEventItemRepository } from '../testing/in-memory-event-item.repository.js'
 import { InMemoryEventScheduleReader } from '../testing/in-memory-event-schedule-reader.js'
 import { InMemoryEventRepository } from '../testing/in-memory-event.repository.js'
 import { InMemoryFieldRepository } from '../testing/in-memory-field.repository.js'
+import { InMemoryLastSeenRepository } from '../testing/in-memory-last-seen.repository.js'
 import { InMemoryParticipantRepository } from '../testing/in-memory-participant.repository.js'
 import { type GetScheduleOutput, GetScheduleUseCase } from './get-schedule.use-case.js'
 
@@ -26,6 +28,8 @@ describe('GetScheduleUseCase', () => {
   let items: InMemoryEventItemRepository
   let participants: InMemoryParticipantRepository
   let fields: InMemoryFieldRepository
+  let changeLog: InMemoryChangeRepository
+  let lastSeen: InMemoryLastSeenRepository
   let getSchedule: GetScheduleUseCase
   let eventId: number
 
@@ -35,9 +39,11 @@ describe('GetScheduleUseCase', () => {
     items = new InMemoryEventItemRepository()
     participants = new InMemoryParticipantRepository(events)
     fields = new InMemoryFieldRepository(items)
+    changeLog = new InMemoryChangeRepository()
+    lastSeen = new InMemoryLastSeenRepository()
     getSchedule = new GetScheduleUseCase(
       directory,
-      new InMemoryEventScheduleReader(events, items, participants, fields),
+      new InMemoryEventScheduleReader(events, items, participants, fields, changeLog, lastSeen),
       new FakeUserDirectory()
         .add({ id: ANA.id, name: 'Ana', phone: '+5511999990001' })
         .add({ id: 3, name: 'Matias', phone: '+5511999990003' }),
@@ -80,7 +86,7 @@ describe('GetScheduleUseCase', () => {
   }
 
   /** The names of the items of the schedule, General info first, then the Timeline day by day. */
-  function namesIn(schedule: GetScheduleOutput): string[] {
+  function namesIn(schedule: GetScheduleOutput['schedule']): string[] {
     return [
       ...schedule.generalInfo.map((i) => i.name),
       ...schedule.timeline.flatMap((day) => day.items.map((i) => i.name)),
@@ -90,7 +96,7 @@ describe('GetScheduleUseCase', () => {
   it('gives an Owner the General info and the Timeline of the Event, Draft and Cancelled included', async () => {
     directory.addMember(1, ANA.id, 'OWNER')
 
-    const schedule = await getSchedule.execute({ actor: ANA, eventId })
+    const { schedule } = await getSchedule.execute({ actor: ANA, eventId })
 
     expect(schedule.generalInfo).toEqual([
       {
@@ -101,6 +107,7 @@ describe('GetScheduleUseCase', () => {
         state: 'PUBLISHED',
         highlight: false,
         fields: [],
+        marks: [],
       },
     ])
     expect(schedule.timeline[0]).toEqual({
@@ -114,6 +121,7 @@ describe('GetScheduleUseCase', () => {
           state: 'PUBLISHED',
           highlight: false,
           fields: [],
+          marks: [],
         },
         {
           id: 3,
@@ -123,6 +131,7 @@ describe('GetScheduleUseCase', () => {
           state: 'DRAFT',
           highlight: false,
           fields: [],
+          marks: [],
         },
       ],
     })
@@ -130,7 +139,7 @@ describe('GetScheduleUseCase', () => {
   })
 
   it('gives the Super admin the whole schedule', async () => {
-    const schedule = await getSchedule.execute({ actor: SUPER_ADMIN, eventId })
+    const { schedule } = await getSchedule.execute({ actor: SUPER_ADMIN, eventId })
 
     expect(namesIn(schedule)).toEqual(['O que levar', 'Show', 'Bis', 'Passeio de barco'])
   })
@@ -140,7 +149,7 @@ describe('GetScheduleUseCase', () => {
     await participants.create(eventId, [ANA.id], { by: null, at: AT })
     await publishEvent()
 
-    const schedule = await getSchedule.execute({ actor: ANA, eventId })
+    const { schedule } = await getSchedule.execute({ actor: ANA, eventId })
 
     expect(namesIn(schedule)).toEqual(['O que levar', 'Show', 'Passeio de barco'])
     expect(schedule.timeline.map((day) => day.date)).toEqual(['2026-11-14', '2026-11-15'])
@@ -172,7 +181,7 @@ describe('GetScheduleUseCase', () => {
     ]
 
     for (const actor of [ANA, { id: 3, isSuperAdmin: false }]) {
-      const schedule = await getSchedule.execute({ actor, eventId })
+      const { schedule } = await getSchedule.execute({ actor, eventId })
       expect(schedule.timeline[0]?.items[0]?.fields).toEqual(fieldsOfTheShow)
       expect(schedule.generalInfo[0]?.fields).toEqual([])
     }
@@ -206,7 +215,7 @@ describe('GetScheduleUseCase', () => {
     it('reaches a Viewer left off the Audience chosen who is in it, with its people by name, in order', async () => {
       await putInCar([MATIAS_ID, ANA.id])
 
-      const schedule = await getSchedule.execute({ actor: ANA, eventId })
+      const { schedule } = await getSchedule.execute({ actor: ANA, eventId })
 
       expect(namesIn(schedule)).toEqual(['O que levar', 'Show', 'Passeio de barco'])
       expect(schedule.timeline[0]?.items[0]?.fields).toEqual([
@@ -226,9 +235,110 @@ describe('GetScheduleUseCase', () => {
     it('does not reach a Viewer left off the Audience chosen and out of the Field', async () => {
       await putInCar([MATIAS_ID])
 
-      const schedule = await getSchedule.execute({ actor: ANA, eventId })
+      const { schedule } = await getSchedule.execute({ actor: ANA, eventId })
 
       expect(namesIn(schedule)).toEqual(['O que levar', 'Passeio de barco'])
+    })
+  })
+
+  describe('with a Last seen', () => {
+    const SEEN = new Date('2026-10-02T12:00:00.000Z')
+    const CHANGED = new Date('2026-10-03T12:00:00.000Z')
+
+    beforeEach(async () => {
+      directory.addMember(1, ANA.id, 'VIEWER')
+      await participants.create(eventId, [ANA.id], { by: null, at: AT })
+      await publishEvent()
+    })
+
+    /** A Change of the Show (19:00 now) from 18:00, or of the item given. */
+    const changeTime = (at: Date, rest: { eventItemId?: number; reachBefore?: number[] } = {}) =>
+      changeLog.create(
+        eventId,
+        [
+          {
+            eventItemId: 2,
+            attribute: 'time',
+            before: '18:00',
+            after: '19:00',
+            productionOnly: false,
+            reachBefore: [ANA.id],
+            reachAfter: [ANA.id],
+            ...rest,
+          },
+        ],
+        { by: null, at },
+      )
+
+    const showMarks = async () => {
+      const { schedule, seenUpTo } = await getSchedule.execute({ actor: ANA, eventId })
+      return { marks: schedule.timeline[0]?.items[0]?.marks, seenUpTo }
+    }
+
+    it('marks nothing on the first opening, and gives how far the reading goes', async () => {
+      await changeTime(CHANGED)
+
+      expect(await showMarks()).toEqual({ marks: [], seenUpTo: CHANGED })
+    })
+
+    it('marks what changed since, and reading alone does not take the marks away', async () => {
+      await lastSeen.advance(eventId, ANA.id, SEEN, { by: ANA.id, at: SEEN })
+      await changeTime(CHANGED)
+
+      const expected = {
+        marks: [{ attribute: 'time', before: '18:00', after: '19:00' }],
+        seenUpTo: CHANGED,
+      }
+      expect(await showMarks()).toEqual(expected)
+      expect(await showMarks()).toEqual(expected)
+    })
+
+    it('marks nothing of what was already seen, up to the very instant', async () => {
+      await changeTime(CHANGED)
+      await lastSeen.advance(eventId, ANA.id, CHANGED, { by: ANA.id, at: CHANGED })
+
+      expect(await showMarks()).toEqual({ marks: [], seenUpTo: CHANGED })
+    })
+
+    it('marks nothing for who became an Owner after marking it, and marks again once they do', async () => {
+      const promoted = new Date('2026-10-02T18:00:00.000Z')
+      await lastSeen.advance(eventId, ANA.id, SEEN, { by: ANA.id, at: SEEN })
+      directory.addMember(1, ANA.id, 'OWNER', promoted)
+      await changeTime(CHANGED)
+      expect((await showMarks()).marks).toEqual([])
+
+      // Opened again as an Owner, with nothing new to see by then.
+      const reopened = new Date('2026-10-02T19:00:00.000Z')
+      await lastSeen.advance(eventId, ANA.id, SEEN, { by: ANA.id, at: reopened })
+      expect((await showMarks()).marks).toHaveLength(1)
+    })
+
+    it('marks where and when of the Event apart from the items, even for who sees no item', async () => {
+      directory.addMember(1, 3, 'VIEWER')
+      await lastSeen.advance(eventId, 3, SEEN, { by: 3, at: SEEN })
+      const moved = {
+        eventItemId: null,
+        attribute: 'place',
+        before: 'Belém',
+        after: 'Manaus',
+        productionOnly: false,
+        reachBefore: [ANA.id, 3],
+        reachAfter: [ANA.id, 3],
+      }
+      await changeLog.create(eventId, [moved], { by: null, at: CHANGED })
+
+      const actor = { id: 3, isSuperAdmin: false }
+      expect(await getSchedule.execute({ actor, eventId })).toEqual({
+        schedule: { generalInfo: [], timeline: [], summary: [] },
+        marks: [{ attribute: 'place', before: 'Belém', after: 'Manaus' }],
+        seenUpTo: CHANGED,
+      })
+      // Ana has not opened it yet.
+      expect((await getSchedule.execute({ actor: ANA, eventId })).marks).toEqual([])
+    })
+
+    it('goes up to the creation of an Event with no Change', async () => {
+      expect((await showMarks()).seenUpTo).toEqual(AT)
     })
   })
 
@@ -236,7 +346,7 @@ describe('GetScheduleUseCase', () => {
     directory.addMember(1, ANA.id, 'VIEWER')
     await participants.create(eventId, [ANA.id], { by: null, at: AT })
 
-    expect(await getSchedule.execute({ actor: ANA, eventId })).toEqual({
+    expect((await getSchedule.execute({ actor: ANA, eventId })).schedule).toEqual({
       generalInfo: [],
       timeline: [],
       summary: [],
@@ -248,7 +358,7 @@ describe('GetScheduleUseCase', () => {
     await participants.create(eventId, [42], { by: null, at: AT })
     await publishEvent()
 
-    expect(await getSchedule.execute({ actor: ANA, eventId })).toEqual({
+    expect((await getSchedule.execute({ actor: ANA, eventId })).schedule).toEqual({
       generalInfo: [],
       timeline: [],
       summary: [],

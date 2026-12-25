@@ -1,7 +1,7 @@
 import type { EventItemPlaceValues } from './event-item-place.vo.js'
 import type { EventItemSnapshot, EventItemState } from './event-item.entity.js'
 import { byOrderOfTheProduction } from './event-item-order.js'
-import { type FieldSnapshot, isUserEntry } from './field.entity.js'
+import { type FieldSnapshot, isUserEntry, type PersonEntry } from './field.entity.js'
 import { assembleSummary, type SummaryCard } from './summary.js'
 
 /** When an Event item starts, as it travels: never converted, in the zone of its place (ADR-0016). */
@@ -38,12 +38,20 @@ export function showField(field: FieldSnapshot, names: ReadonlyMap<number, strin
   return {
     ...shown,
     kind: 'PEOPLE',
-    value: field.value.people.flatMap((entry): FieldPerson[] => {
-      if (!isUserEntry(entry)) return [{ name: entry.name }]
-      const name = names.get(entry.userId)
-      return name === undefined ? [] : [{ userId: entry.userId, name }]
-    }),
+    value: showPeople(field.value.people, names),
   }
+}
+
+/** The entries of a people Field by name (showField). */
+export function showPeople(
+  people: readonly PersonEntry[],
+  names: ReadonlyMap<number, string>,
+): FieldPerson[] {
+  return people.flatMap((entry): FieldPerson[] => {
+    if (!isUserEntry(entry)) return [{ name: entry.name }]
+    const name = names.get(entry.userId)
+    return name === undefined ? [] : [{ userId: entry.userId, name }]
+  })
 }
 
 /** An Event item as the schedule shows it. */

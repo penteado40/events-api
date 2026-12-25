@@ -82,6 +82,7 @@ describe('Changes of an Event', () => {
       groupId,
       name: 'Show em Manaus',
       place: 'Manaus',
+      createdAt: CREATED_AT,
       ...MANAUS_PERIOD,
     })
     eventId = event.id
@@ -158,6 +159,10 @@ describe('Changes of an Event', () => {
           .change.count({ where: { eventId: id } })
         throw new Error('forced failure after writing the Changes')
       }
+
+      lastInstant(id: number): Promise<Date | null> {
+        return changeLog.lastInstant(id)
+      }
     }
     const editEvent = new EditEventUseCase(
       t.app.get(GroupDirectory),
@@ -196,6 +201,8 @@ describe('Changes of an Event', () => {
       'Show em Manaus',
       ...rows.slice(0, -1).map((c) => c.after),
     ])
+    // Their instants too, though all were stamped with the same one: the Last seen counts on it.
+    expect(rows.map((c) => c.createdAt.getTime() - NOW.getTime())).toEqual(rows.map((_, i) => i))
   }, 30_000)
 
   // They queue on the Group's lock, like roster writes (ADR-0014).

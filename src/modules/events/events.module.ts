@@ -23,6 +23,7 @@ import { GetEventUseCase } from './application/use-cases/get-event.use-case.js'
 import { GetScheduleUseCase } from './application/use-cases/get-schedule.use-case.js'
 import { ListEventsUseCase } from './application/use-cases/list-events.use-case.js'
 import { ListParticipantsUseCase } from './application/use-cases/list-participants.use-case.js'
+import { MarkLastSeenUseCase } from './application/use-cases/mark-last-seen.use-case.js'
 import { PublishEventItemUseCase } from './application/use-cases/publish-event-item.use-case.js'
 import { PublishEventUseCase } from './application/use-cases/publish-event.use-case.js'
 import { RemoveParticipantUseCase } from './application/use-cases/remove-participant.use-case.js'
@@ -34,6 +35,7 @@ import { ChangeRepository } from './domain/change.repository.js'
 import { EventItemRepository } from './domain/event-item.repository.js'
 import { EventRepository } from './domain/event.repository.js'
 import { FieldRepository } from './domain/field.repository.js'
+import { LastSeenRepository } from './domain/last-seen.repository.js'
 import { EventsPersistenceModule } from './events-persistence.module.js'
 import { ParticipantRepository } from './domain/participant.repository.js'
 import { InProcessGroupDirectory } from './infrastructure/in-process-group-directory.js'
@@ -43,11 +45,12 @@ import { PrismaEventItemRepository } from './infrastructure/prisma-event-item.re
 import { PrismaEventScheduleReader } from './infrastructure/prisma-event-schedule-reader.js'
 import { PrismaEventRepository } from './infrastructure/prisma-event.repository.js'
 import { PrismaFieldRepository } from './infrastructure/prisma-field.repository.js'
+import { PrismaLastSeenRepository } from './infrastructure/prisma-last-seen.repository.js'
 import { EventItemsController } from './presentation/event-items.controller.js'
 import { EventsController } from './presentation/events.controller.js'
 import { FieldsController } from './presentation/fields.controller.js'
 
-/** Composition root of the events context: Events, with where and when, their Participants, adjusted by the production, their publication, cancel, their Changes and their Event items, with their Draft, their cancel, the order of the production and their Fields. Roles come from groups; names and phones, from identity. */
+/** Composition root of the events context: Events, with where and when, their Participants, adjusted by the production, their publication, cancel, their Changes and their Event items, with their Draft, their cancel, the order of the production and their Fields, and the Last seen of each person. Roles come from groups; names and phones, from identity. */
 @Module({
   imports: [EventsPersistenceModule, GroupsQueriesModule, IdentityQueriesModule],
   controllers: [EventsController, EventItemsController, FieldsController],
@@ -56,6 +59,7 @@ import { FieldsController } from './presentation/fields.controller.js'
     { provide: ChangeRepository, useClass: PrismaChangeRepository },
     { provide: EventItemRepository, useClass: PrismaEventItemRepository },
     { provide: FieldRepository, useClass: PrismaFieldRepository },
+    { provide: LastSeenRepository, useClass: PrismaLastSeenRepository },
     { provide: EventScheduleReader, useClass: PrismaEventScheduleReader },
     {
       provide: GroupDirectory,
@@ -317,6 +321,17 @@ import { FieldsController } from './presentation/fields.controller.js'
       useFactory: (directory: GroupDirectory, reader: EventScheduleReader, users: UserDirectory) =>
         new GetScheduleUseCase(directory, reader, users),
       inject: [GroupDirectory, EventScheduleReader, UserDirectory],
+    },
+    {
+      provide: MarkLastSeenUseCase,
+      useFactory: (
+        directory: GroupDirectory,
+        events: EventRepository,
+        changeLog: ChangeRepository,
+        lastSeen: LastSeenRepository,
+        clock: Clock,
+      ) => new MarkLastSeenUseCase(directory, events, changeLog, lastSeen, clock),
+      inject: [GroupDirectory, EventRepository, ChangeRepository, LastSeenRepository, Clock],
     },
   ],
 })

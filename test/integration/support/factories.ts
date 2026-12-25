@@ -88,6 +88,8 @@ export async function createEvent(options: {
   startDate?: string
   endDate?: string
   timezone?: string
+  /** For a test on a FixedClock: no Change comes before the creation of its Event. */
+  createdAt?: Date
 }) {
   sequence += 1
   const startDate = options.startDate ?? '2026-11-13'
@@ -99,6 +101,7 @@ export async function createEvent(options: {
       startDate: new Date(`${startDate}T00:00:00.000Z`),
       endDate: new Date(`${options.endDate ?? startDate}T00:00:00.000Z`),
       timezone: options.timezone ?? 'America/Manaus',
+      createdAt: options.createdAt,
       state: options.state,
       cancelledFrom: options.state === 'CANCELLED' ? (options.cancelledFrom ?? 'DRAFT') : null,
     },

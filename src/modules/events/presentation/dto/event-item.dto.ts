@@ -7,8 +7,8 @@ import {
   EVENT_ITEM_PLACE_ADDRESS_MAX_LENGTH,
   EVENT_ITEM_PLACE_NAME_MAX_LENGTH,
 } from '../../domain/event-item-place.vo.js'
-import { timezoneSchema } from './event.dto.js'
-import { fieldJsonSchema } from './field.dto.js'
+import { eventPeriodJsonSchema, timezoneSchema } from './event.dto.js'
+import { fieldJsonSchema, markedFieldJsonSchema } from './field.dto.js'
 
 // The domain checks them again (EventItemName, EventItemStart, EventItemPlace); here they are for the 400 and the docs.
 const itemNameSchema = z
@@ -160,6 +160,101 @@ const scheduleJsonSchema = z.object({
 
 export type ScheduleJson = z.infer<typeof scheduleJsonSchema>
 
+const BEFORE = 'O valor que a pessoa viu por último: o riscado.'
+const AFTER = 'O valor atual, o mesmo do item.'
+
+const itemMarkJsonSchema = z.discriminatedUnion('attribute', [
+  z.object({
+    attribute: z.literal('name'),
+    before: z.string().meta({ description: BEFORE, example: 'Passagem de som' }),
+    after: z.string().meta({ description: AFTER, example: 'Passagem de som e luz' }),
+  }),
+  z.object({
+    attribute: z.literal('date'),
+    before: z.string().nullable().meta({ description: BEFORE, example: '2026-11-14' }),
+    after: z.string().nullable().meta({ description: AFTER, example: '2026-11-15' }),
+  }),
+  z.object({
+    attribute: z.literal('time'),
+    before: z.string().nullable().meta({ description: BEFORE, example: '15:00' }),
+    after: z.string().nullable().meta({ description: AFTER, example: '16:00' }),
+  }),
+  z.object({
+    attribute: z.literal('place'),
+    before: placeJsonSchema.meta({ description: BEFORE }),
+    after: placeJsonSchema.meta({ description: AFTER }),
+  }),
+  z.object({
+    attribute: z.literal('state'),
+    before: z.enum(EVENT_ITEM_STATES).meta({ description: BEFORE, example: 'PUBLISHED' }),
+    after: z.enum(EVENT_ITEM_STATES).meta({ description: AFTER, example: 'CANCELLED' }),
+  }),
+  z.object({
+    attribute: z.literal('field'),
+    fieldId: z.number().int().meta({ example: 1 }),
+    before: markedFieldJsonSchema.nullable().meta({
+      description: 'O Field como a pessoa o viu por último; null se foi criado depois.',
+    }),
+    after: markedFieldJsonSchema.nullable().meta({
+      description: 'O Field atual; null se foi apagado, e então ele já não está em fields.',
+    }),
+  }),
+])
+
+/** An Event item as a person reads it, with what changed in it since their Last seen. */
+const markedScheduleItemJsonSchema = scheduleItemJsonSchema.extend({
+  marks: z.array(itemMarkJsonSchema).meta({
+    description:
+      'O que mudou no item desde o Last seen da pessoa, só a diferença líquida (mudar e desfazer não marca nada): no máximo uma marca por atributo e uma por Field, com o valor que ela viu por último (before) e o atual (after). Vazio se nada mudou ou se ela ainda não tem Last seen. O que só a produção vê (ordem, Highlight, Audience, Participants) nunca marca. Num cartão do Summary, entre os Fields, só os que o cartão mostra.',
+  }),
+})
+
+export type MarkedScheduleItemJson = z.infer<typeof markedScheduleItemJsonSchema>
+
+const EVENT_AFTER = 'O valor atual, o mesmo do Event.'
+
+/** A mark on where or when of the Event, for its header. */
+const eventMarkJsonSchema = z.discriminatedUnion('attribute', [
+  z.object({
+    attribute: z.literal('place'),
+    before: z.string().meta({ description: BEFORE, example: 'Manaus - AM' }),
+    after: z.string().meta({ description: EVENT_AFTER, example: 'Belém - PA' }),
+  }),
+  z.object({
+    attribute: z.literal('period'),
+    before: eventPeriodJsonSchema.meta({ description: BEFORE }),
+    after: eventPeriodJsonSchema.meta({ description: EVENT_AFTER }),
+  }),
+])
+
+const markedScheduleJsonSchema = z.object({
+  generalInfo: z
+    .array(markedScheduleItemJsonSchema)
+    .meta(scheduleJsonSchema.shape.generalInfo.meta() ?? {}),
+  timeline: z
+    .array(
+      z.object({
+        date: z.iso.date().meta({ example: '2026-11-14' }),
+        items: z.array(markedScheduleItemJsonSchema),
+      }),
+    )
+    .meta(scheduleJsonSchema.shape.timeline.meta() ?? {}),
+  summary: z
+    .array(markedScheduleItemJsonSchema)
+    .meta(scheduleJsonSchema.shape.summary.meta() ?? {}),
+  marks: z.array(eventMarkJsonSchema).meta({
+    description:
+      'O que mudou em onde (place) e quando (period, inteiro) do próprio Event desde o Last seen da pessoa, para o cabeçalho, pelas mesmas regras das marcas dos itens: só a diferença líquida, no máximo uma marca de cada. Vale para todo Group member, mesmo quem não é Participant e num Event em Draft. O nome e o estado do Event não marcam. Vazio se nada mudou ou se a pessoa ainda não tem Last seen.',
+  }),
+  seenUpTo: z.iso.datetime().meta({
+    description:
+      'Até onde esta leitura vai nas Changes do Event (ISO 8601 UTC). Devolva-o como veio em POST /events/:id/last-seen quando a pessoa abrir o Event.',
+    example: '2026-11-10T14:03:12.345Z',
+  }),
+})
+
+export type MarkedScheduleJson = z.infer<typeof markedScheduleJsonSchema>
+
 export class CreateEventItemDto extends createZodDto(
   z.strictObject({
     name: itemNameSchema,
@@ -204,3 +299,29 @@ export class ReorderEventItemsDto extends createZodDto(
 export class EventItemResponseDto extends createZodDto(z.object({ data: eventItemJsonSchema })) {}
 
 export class ScheduleResponseDto extends createZodDto(z.object({ data: scheduleJsonSchema })) {}
+
+export class MarkedScheduleResponseDto extends createZodDto(
+  z.object({ data: markedScheduleJsonSchema }),
+) {}
+
+export class MarkLastSeenDto extends createZodDto(
+  z.strictObject({
+    seenUpTo: z.iso.datetime().meta({
+      description:
+        'O seenUpTo da leitura da programação que a pessoa tem na tela, como veio (ISO 8601 UTC). Um instante depois da última Change do Event vale como o dela.',
+      example: '2026-11-10T14:03:12.345Z',
+    }),
+  }),
+) {}
+
+export class LastSeenResponseDto extends createZodDto(
+  z.object({
+    data: z.object({
+      seenUpTo: z.iso.datetime().meta({
+        description:
+          'Onde o Last seen da pessoa ficou: depois do enviado, se ela já tinha visto mais.',
+        example: '2026-11-10T14:03:12.345Z',
+      }),
+    }),
+  }),
+) {}

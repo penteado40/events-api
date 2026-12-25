@@ -1,3 +1,7 @@
+import { once } from 'node:events'
+import { request, type IncomingMessage } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { gzipSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FakeAuthVerifier } from '../../src/modules/identity/application/testing/fake-auth-verifier.js'
 import { UserRepository } from '../../src/modules/identity/domain/user.repository.js'
@@ -14,6 +18,36 @@ function withBrokenUserRepository(env: Record<string, string>) {
     env,
     override: (builder) => builder.overrideProvider(UserRepository).useValue(brokenUsers),
   })
+}
+
+/**
+ * A valid gzip body and, once the API has answered it, more bytes of the same
+ * request. The zeros end the decompression; the bytes after them reach a
+ * decompressor that has already finished (CVE-2026-111181).
+ */
+async function sendBytesAfterCompressedBody(port: number): Promise<number | undefined> {
+  const body = Buffer.concat([gzipSync('{}'), Buffer.alloc(16)])
+  const trailing = Buffer.from('trailing')
+  const req = request({
+    port,
+    agent: false,
+    method: 'POST',
+    path: '/api/v1/does-not-exist',
+    headers: {
+      // Otherwise the API closes the connection with the response, before the last bytes.
+      connection: 'keep-alive',
+      'content-type': 'application/json',
+      'content-encoding': 'gzip',
+      'content-length': body.length + trailing.length,
+    },
+  })
+  req.write(body)
+  const [res] = (await once(req, 'response')) as [IncomingMessage]
+  res.resume()
+  const closed = once(req, 'close')
+  req.end(trailing)
+  await closed
+  return res.statusCode
 }
 
 describe('errors and security headers', () => {
@@ -40,6 +74,27 @@ describe('errors and security headers', () => {
 
     expect(res.status).toBe(413)
     expect(res.body).toEqual({ error: { code: 'VALIDATION_ERROR', message: expect.any(String) } })
+  })
+
+  it('survives bytes sent after the end of a compressed body', async () => {
+    const own = await createTestApp()
+    const uncaught: unknown[] = []
+    const collect = (error: unknown) => uncaught.push(error)
+    process.on('uncaughtException', collect)
+    try {
+      await own.app.listen(0, '127.0.0.1')
+      const { port } = own.app.getHttpServer().address() as AddressInfo
+
+      const status = await sendBytesAfterCompressedBody(port)
+      const next = await own.http().get('/api/v1/does-not-exist')
+
+      expect(uncaught).toEqual([])
+      expect(status).toBe(404)
+      expect(next.status).toBe(404)
+    } finally {
+      process.off('uncaughtException', collect)
+      await own.close()
+    }
   })
 
   it('sends the security headers on success and on error responses', async () => {

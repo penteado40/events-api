@@ -227,6 +227,44 @@ describe('netDifference', () => {
     }
   })
 
+  describe('with a Draft', () => {
+    const ofEvent = (before: string, after: string) =>
+      change('state', before, after, { eventItemId: null })
+    const inDraft = { reachBefore: [1], reachAfter: [1] }
+    const moved = change('time', '15:00', '16:00')
+
+    it('gives nothing of an item in Draft, edited before and after it is published, but to the production', () => {
+      const changes = [
+        change('time', '15:00', '16:00', inDraft),
+        change('time', '16:00', '17:00', inDraft),
+        change('state', 'DRAFT', 'PUBLISHED', { reachBefore: [1] }),
+        change('time', '17:00', '18:00'),
+      ]
+
+      expect(netDifference(changes, VIEWER)).toEqual([])
+      expect(netDifference(changes, OWNER)).toMatchObject([
+        { attribute: 'time', before: '15:00', after: '18:00' },
+        { attribute: 'state', before: 'DRAFT', after: 'PUBLISHED' },
+      ])
+    })
+
+    it('gives nothing of the items of an Event published in between, but to the production', () => {
+      const published = [ofEvent('DRAFT', 'PUBLISHED'), moved]
+      const cancelledInDraft = [ofEvent('CANCELLED', 'DRAFT'), ofEvent('DRAFT', 'PUBLISHED'), moved]
+
+      for (const changes of [published, cancelledInDraft]) {
+        expect(netDifference(changes, VIEWER)).toEqual([])
+        expect(netDifference(changes, OWNER)).toHaveLength(1)
+      }
+    })
+
+    it('still gives the change of an item of an Event cancelled once published, and uncancelled', () => {
+      const uncancelled = [ofEvent('CANCELLED', 'PUBLISHED'), moved]
+
+      expect(netDifference(uncancelled, VIEWER)).toHaveLength(1)
+    })
+  })
+
   describe('with the person entering or leaving the Participants', () => {
     const joined = (userId: number) =>
       change('participant', null, userId, { eventItemId: null, productionOnly: true })

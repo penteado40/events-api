@@ -825,6 +825,10 @@ describe('Last seen', () => {
       await open()
       await asOwner('post', '/publish')
       expect(await news()).toEqual({ new: ['Passagem de som'], ghosts: [] })
+      // Edited once published: still only new, with no value from the Draft struck through.
+      await setTime('16:00')
+      expect(await news()).toEqual({ new: ['Passagem de som'], ghosts: [] })
+      expect(await marksOf()).toEqual([])
 
       await open()
       await asOwner('post', `/items/${itemId}/cancel`)

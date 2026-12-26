@@ -99,6 +99,6 @@ export function eventItemReach(
 }
 
 /** A published Event, or a Cancelled one that had been published. */
-function isReleased(event: ReachEvent): boolean {
+export function isReleased(event: ReachEvent): boolean {
   return event.state === 'PUBLISHED' || event.cancelledFrom === 'PUBLISHED'
 }

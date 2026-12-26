@@ -3,8 +3,9 @@ import type { Field, NewFieldProps } from './field.entity.js'
 
 /**
  * The Fields of the Event items, for the writes. Every write of a Field holds
- * its item's row first (EventItemRepository.lockInEvent), so the Fields of an
- * item read after it are the ones that stand when the write lands.
+ * its Event's row first (EventRepository.lockById), so the Fields read after
+ * it are the ones that stand when the write lands. The item's row alone does
+ * not hold them: linking a loose name writes them under the Event's only.
  */
 export abstract class FieldRepository {
   /** The Fields of the item, in the order of the production. */

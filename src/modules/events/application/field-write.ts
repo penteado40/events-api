@@ -10,7 +10,7 @@ import type { EventItemWriteDeps } from './event-item-write-deps.js'
 /** What a write of a Field works on: its Event item, held, its Fields as they stand and what the reach rule weighs. */
 export interface FieldWriteContext {
   item: EventItem
-  /** The Fields of the item, in the order of the production, read under its lock. */
+  /** The Fields of the item, in the order of the production, read under the Event's lock. */
   fields: Field[]
   reach: ItemReachContext
 }
@@ -21,8 +21,8 @@ export interface FieldWriteContext {
  * a Viewer is FORBIDDEN, never a 409. A Field is part of its item, so a
  * Cancelled Event (EVENT_CANCELLED) or a Cancelled item (EVENT_ITEM_CANCELLED)
  * freezes it, the order of the Fields included. The item is held as every
- * write of an item holds it (lockEventItem); the Fields are read under its
- * lock, which every write of them takes, so they are the ones that stand.
+ * write of an item holds it (lockEventItem); the Fields are read under
+ * the Event's lock, which every write of them takes, so they are the ones that stand.
  */
 export async function writeFieldsOf<T>(
   deps: EventItemWriteDeps,

@@ -21,6 +21,7 @@ import { EditEventUseCase } from './application/use-cases/edit-event.use-case.js
 import { EditFieldUseCase } from './application/use-cases/edit-field.use-case.js'
 import { GetEventUseCase } from './application/use-cases/get-event.use-case.js'
 import { GetScheduleUseCase } from './application/use-cases/get-schedule.use-case.js'
+import { LinkLooseNameUseCase } from './application/use-cases/link-loose-name.use-case.js'
 import { ListEventsUseCase } from './application/use-cases/list-events.use-case.js'
 import { ListParticipantsUseCase } from './application/use-cases/list-participants.use-case.js'
 import { MarkLastSeenUseCase } from './application/use-cases/mark-last-seen.use-case.js'
@@ -309,6 +310,11 @@ import { FieldsController } from './presentation/fields.controller.js'
     {
       provide: DeleteFieldUseCase,
       useFactory: (deps: EventItemWriteDeps) => new DeleteFieldUseCase(deps),
+      inject: [EventItemWriteDeps],
+    },
+    {
+      provide: LinkLooseNameUseCase,
+      useFactory: (deps: EventItemWriteDeps) => new LinkLooseNameUseCase(deps),
       inject: [EventItemWriteDeps],
     },
     {

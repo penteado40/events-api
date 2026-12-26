@@ -205,7 +205,7 @@ const itemMarkJsonSchema = z.discriminatedUnion('attribute', [
 const markedScheduleItemJsonSchema = scheduleItemJsonSchema.extend({
   marks: z.array(itemMarkJsonSchema).meta({
     description:
-      'O que mudou no item desde o Last seen da pessoa, só a diferença líquida (mudar e desfazer não marca nada): no máximo uma marca por atributo e uma por Field, com o valor que ela viu por último (before) e o atual (after). Vazio se nada mudou ou se ela ainda não tem Last seen. O que só a produção vê (ordem, Highlight, Audience, Participants) nunca marca. Num cartão do Summary, entre os Fields, só os que o cartão mostra.',
+      'O que mudou no item desde o Last seen da pessoa, só a diferença líquida (mudar e desfazer não marca nada): no máximo uma marca por atributo e uma por Field, com o valor que ela viu por último (before) e o atual (after). Vazio se nada mudou ou se ela ainda não tem Last seen. O que só a produção vê (ordem, Highlight, Audience, Participants) nunca marca. Para quem não é da produção, o que estava em Draft no Last seen também não: vem só com isNew. Num cartão do Summary, entre os Fields, só os que o cartão mostra.',
   }),
   isNew: z.boolean().meta({
     description:

@@ -1,8 +1,8 @@
 import type { ChangeStep } from './change.js'
+import { eventStateBefore } from './event-changes.js'
 import type { EventItemAudienceValues } from './event-item-audience.vo.js'
 import type { EventItemSnapshot } from './event-item.entity.js'
 import { eventItemReaches, type EventStanding, type ReachEvent } from './event-item-reach.js'
-import type { CancellableEventState, EventState } from './event.entity.js'
 import type { EventPeriodValues } from './event-period.vo.js'
 import type { KeptField } from './field-changes.js'
 import { type FieldSnapshot, peopleInFields } from './field.entity.js'
@@ -67,7 +67,7 @@ export function reachDifference(
     fields: [],
   }
   if (person.roleChanged) return { started, stopped }
-  const eventThen = reachEventThen(now, since)
+  const eventThen = eventStateBefore(since) ?? now
   const standingThen = { ...person, participant: participantThen(person, since) }
   const sinceByItem = byItem(since)
   const earlierByItem = byItem(earlier)
@@ -224,24 +224,8 @@ function byItem<T extends { eventItemId: number | null }>(all: readonly T[]): Ma
   return grouped
 }
 
-function firstOfEvent(
-  changes: readonly ChangeStep[],
-  attribute: 'state' | 'period',
-): ChangeStep | undefined {
-  return changes.find((change) => change.eventItemId === null && change.attribute === attribute)
-}
-
-function reachEventThen(now: ReachEvent, since: readonly ChangeStep[]): ReachEvent {
-  const moved = firstOfEvent(since, 'state')
-  if (!moved) return { state: now.state, cancelledFrom: now.cancelledFrom }
-  const state = moved.before as EventState
-  // Uncancelling gives back the state from before the cancel.
-  const cancelledFrom = state === 'CANCELLED' ? (moved.after as CancellableEventState) : null
-  return { state, cancelledFrom }
-}
-
 function timezoneThen(now: EventPicture, since: readonly ChangeStep[]): string {
-  const moved = firstOfEvent(since, 'period')
+  const moved = since.find((c) => c.eventItemId === null && c.attribute === 'period')
   return moved ? (moved.before as unknown as EventPeriodValues).timezone : now.timezone
 }
 

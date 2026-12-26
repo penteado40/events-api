@@ -1,5 +1,6 @@
 import type { ChangeValue, NewChange } from './change.js'
-import type { EventStanding } from './event-item-reach.js'
+import { eventStateBefore } from './event-changes.js'
+import { type EventStanding, isReleased } from './event-item-reach.js'
 import type { EventPeriodValues } from './event-period.vo.js'
 import { firstParticipantChange } from './participant-changes.js'
 
@@ -41,10 +42,12 @@ export interface NetChange {
  * created since included: they saw no value of it to strike through. One that
  * stopped reaching them and came back is compared with what they last saw,
  * when a Change of the item itself tells it. Who was not a Participant at the
- * start saw no item at all, unless they are the production. For whose role
- * in the Group changed in between (an Owner from a Viewer, or the other way)
- * there is no telling what they saw with the other one, so nothing is given:
- * better a mark missing until they open the Event again than a value they never saw.
+ * start saw no item at all, unless they are the production. Nor did anyone but
+ * the production when the Event was in Draft then: what was in Draft is only
+ * new to them, never struck through (PROJ-209). For whose role in the Group
+ * changed in between (an Owner from a Viewer, or the other way) there is no
+ * telling what they saw with the other one, so nothing is given: better a mark
+ * missing until they open the Event again than a value they never saw.
  * An item created, removed, or that starts or stops reaching the person is
  * in reachDifference; where and when of the Event are in eventNetDifference.
  */
@@ -53,7 +56,9 @@ export function netDifference(
   person: NetDifferencePerson,
 ): NetChange[] {
   if (person.roleChanged) return []
-  if (!person.production && joinedSince(changes, person.userId)) return []
+  if (!person.production && (unreleasedBefore(changes) || joinedSince(changes, person.userId))) {
+    return []
+  }
   const seenItems = new Map<number, boolean>()
   const net = new Map<string, NetChange>()
   for (const change of changes) {
@@ -97,6 +102,15 @@ export function eventNetDifference(
     // A Change keeps plain data, written by eventChanges.
     return [{ attribute, before: first.before, after: last.after } as EventNetChange]
   })
+}
+
+/**
+ * Whether the Event was not released yet before these Changes, which moved it.
+ * Its publication is no Change of the items, so their own do not tell it.
+ */
+function unreleasedBefore(changes: readonly NewChange[]): boolean {
+  const then = eventStateBefore(changes)
+  return then !== undefined && !isReleased(then)
 }
 
 /** Whether the first the Changes tell of the person among the Participants is that they came in (participantJoined). */

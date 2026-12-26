@@ -1,5 +1,6 @@
-import type { ChangeValue, NewChange } from './change.js'
-import type { EventSnapshot } from './event.entity.js'
+import type { ChangeStep, ChangeValue, NewChange } from './change.js'
+import type { ReachEvent } from './event-item-reach.js'
+import type { CancellableEventState, EventSnapshot, EventState } from './event.entity.js'
 
 /** The attributes of an Event that make Changes, in the order their Changes come. */
 const EVENT_ATTRIBUTES = ['name', 'place', 'period', 'state'] as const
@@ -23,6 +24,21 @@ export function eventChanges(before: EventSnapshot, after: EventSnapshot): NewCh
     reachBefore: [...before.reach],
     reachAfter: [...after.reach],
   }))
+}
+
+/**
+ * The state the Event had before these of its Changes, in the order they were
+ * made, as the reach rule needs it; undefined when none moved it.
+ */
+export function eventStateBefore(changes: readonly ChangeStep[]): ReachEvent | undefined {
+  const moved = changes.find(
+    (change) => change.eventItemId === null && change.attribute === 'state',
+  )
+  if (!moved) return undefined
+  const state = moved.before as EventState
+  // Uncancelling gives back the state from before the cancel.
+  const cancelledFrom = state === 'CANCELLED' ? (moved.after as CancellableEventState) : null
+  return { state, cancelledFrom }
 }
 
 type EventAttributeValue = EventSnapshot[(typeof EVENT_ATTRIBUTES)[number]]

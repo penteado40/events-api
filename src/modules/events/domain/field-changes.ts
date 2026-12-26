@@ -8,7 +8,18 @@ import {
   type ManualPosition,
   namesEachItemOnce,
 } from './event-item-order.js'
-import { type FieldSnapshot, peopleInFields } from './field.entity.js'
+import {
+  type FieldKind,
+  type FieldSnapshot,
+  peopleInFields,
+  type PersonEntry,
+} from './field.entity.js'
+
+/** A Field as its Change keeps it (fieldChanges), the Highlight of a creation aside. */
+export type KeptField = { fieldId: number; name: string } & (
+  | { kind: Extract<FieldKind, 'TEXT'>; value: string }
+  | { kind: Extract<FieldKind, 'PEOPLE'>; value: PersonEntry[] }
+)
 
 /**
  * The Change of a Field, a Change of its Event item (CONTEXT.md, Change):

@@ -46,6 +46,9 @@ export interface NewChange {
   reachAfter: number[]
 }
 
+/** What a Change says changed, without whom it reached: enough to tell how things stood before or after it. */
+export type ChangeStep = Pick<NewChange, 'eventItemId' | 'attribute' | 'before' | 'after'>
+
 /** A Change of an Event, as stored: with its Author and instant, the Stamp of the change. */
 export interface Change extends NewChange {
   id: number

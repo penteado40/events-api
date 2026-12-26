@@ -94,6 +94,9 @@ export type FieldJson = z.infer<typeof fieldJsonSchema>
 /** A Field as a mark shows it, before or after: its type, name and value. */
 export const markedFieldJsonSchema = fieldJsonSchema.omit({ id: true, highlight: true })
 
+/** A Field of an Event item that stopped reaching the person: nothing of the Highlight. */
+export const removedFieldJsonSchema = fieldJsonSchema.omit({ highlight: true })
+
 /** A Field as a write returns it. */
 const fieldWriteJsonSchema = fieldJsonSchema.extend({
   eventItemId: z.number().int().meta({ example: 1 }),

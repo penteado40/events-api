@@ -1,4 +1,8 @@
-import { type EventScheduleData, EventScheduleReader } from '../ports/event-schedule-reader.js'
+import {
+  EARLIER_ITEM_ATTRIBUTES,
+  type EventScheduleData,
+  EventScheduleReader,
+} from '../ports/event-schedule-reader.js'
 import { InMemoryChangeRepository } from './in-memory-change.repository.js'
 import type { InMemoryEventItemRepository } from './in-memory-event-item.repository.js'
 import type { InMemoryEventRepository } from './in-memory-event.repository.js'
@@ -24,6 +28,8 @@ export class InMemoryEventScheduleReader extends EventScheduleReader {
     if (!event) return null
     const changes = this.changeLog.ofEvent(eventId)
     const seen = this.lastSeen.rowOf(eventId, userId)
+    const since = changes.filter((change) => seen && change.at > seen.seenUpTo)
+    const changedItems = new Set(since.map((change) => change.eventItemId))
     const last = Math.max(
       (seen?.seenUpTo ?? event.createdAt).getTime(),
       ...changes.map((change) => change.at.getTime()),
@@ -39,7 +45,14 @@ export class InMemoryEventScheduleReader extends EventScheduleReader {
       fields: (await this.fields.findAllInEvent(eventId)).map((field) => field.snapshot()),
       lastSeen: seen && {
         seenAt: seen.seenAt,
-        changesSince: changes.filter((change) => change.at > seen.seenUpTo),
+        changesSince: since,
+        earlierChanges: changes.filter(
+          (change) =>
+            change.at <= seen.seenUpTo &&
+            (change.attribute === 'participant' ||
+              (changedItems.has(change.eventItemId) &&
+                (EARLIER_ITEM_ATTRIBUTES as readonly string[]).includes(change.attribute))),
+        ),
       },
       seenUpTo: new Date(last),
     }

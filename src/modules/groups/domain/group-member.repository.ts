@@ -7,10 +7,11 @@ export abstract class GroupMemberRepository {
   /** Every Group member of the Group, in the order they joined. */
   abstract findByGroup(groupId: number): Promise<GroupMember[]>
   /**
-   * Since when the User is an Owner of the Group: when they joined as one or
-   * got the role. Null when they are not an Owner of it.
+   * Since when the User has the role they have in the Group: when it last
+   * changed, or else when they joined, again included. Null when they are not
+   * a Group member of it.
    */
-  abstract ownerSince(groupId: number, userId: number): Promise<Date | null>
+  abstract roleSince(groupId: number, userId: number): Promise<Date | null>
   /**
    * Every Group member of the Group, in the order they joined, read under the
    * Group's lock (ADR-0014), the same one a roster write takes, held until the

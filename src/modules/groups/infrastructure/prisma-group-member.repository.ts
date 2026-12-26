@@ -21,13 +21,13 @@ export class PrismaGroupMemberRepository extends GroupMemberRepository {
     return ofGroup(this.unitOfWork.client, groupId)
   }
 
-  async ownerSince(groupId: number, userId: number): Promise<Date | null> {
-    const owner = await this.unitOfWork.client.groupMember.findFirst({
-      where: { groupId, userId, role: 'OWNER' },
-      // The role is all a Group member ever changes (GroupRoster), so the last edit is the promotion.
+  async roleSince(groupId: number, userId: number): Promise<Date | null> {
+    const member = await this.unitOfWork.client.groupMember.findFirst({
+      where: { groupId, userId },
+      // The role is all a Group member ever changes (GroupRoster), so the last edit is its last change.
       select: { updatedAt: true },
     })
-    return owner?.updatedAt ?? null
+    return member?.updatedAt ?? null
   }
 
   // The same FOR UPDATE a roster write takes (ADR-0014): a FOR SHARE would let

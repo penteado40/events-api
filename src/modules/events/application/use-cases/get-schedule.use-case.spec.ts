@@ -108,6 +108,7 @@ describe('GetScheduleUseCase', () => {
         highlight: false,
         fields: [],
         marks: [],
+        isNew: false,
       },
     ])
     expect(schedule.timeline[0]).toEqual({
@@ -122,6 +123,7 @@ describe('GetScheduleUseCase', () => {
           highlight: false,
           fields: [],
           marks: [],
+          isNew: false,
         },
         {
           id: 3,
@@ -132,6 +134,7 @@ describe('GetScheduleUseCase', () => {
           highlight: false,
           fields: [],
           marks: [],
+          isNew: false,
         },
       ],
     })
@@ -313,6 +316,26 @@ describe('GetScheduleUseCase', () => {
       expect((await showMarks()).marks).toHaveLength(1)
     })
 
+    it('tells nothing to who became a Viewer after marking it, and marks again once they do', async () => {
+      const demoted = new Date('2026-10-02T18:00:00.000Z')
+      await lastSeen.advance(eventId, ANA.id, SEEN, { by: ANA.id, at: SEEN })
+      directory.addMember(1, ANA.id, 'VIEWER', demoted)
+      await changeTime(CHANGED)
+      expect((await showMarks()).marks).toEqual([])
+
+      const reopened = new Date('2026-10-02T19:00:00.000Z')
+      await lastSeen.advance(eventId, ANA.id, SEEN, { by: ANA.id, at: reopened })
+      expect((await showMarks()).marks).toHaveLength(1)
+    })
+
+    it('tells nothing to whose role changed at the very instant they marked it', async () => {
+      await lastSeen.advance(eventId, ANA.id, SEEN, { by: ANA.id, at: SEEN })
+      directory.addMember(1, ANA.id, 'VIEWER', SEEN)
+      await changeTime(CHANGED)
+
+      expect((await showMarks()).marks).toEqual([])
+    })
+
     it('marks where and when of the Event apart from the items, even for who sees no item', async () => {
       directory.addMember(1, 3, 'VIEWER')
       await lastSeen.advance(eventId, 3, SEEN, { by: 3, at: SEEN })
@@ -329,7 +352,7 @@ describe('GetScheduleUseCase', () => {
 
       const actor = { id: 3, isSuperAdmin: false }
       expect(await getSchedule.execute({ actor, eventId })).toEqual({
-        schedule: { generalInfo: [], timeline: [], summary: [] },
+        schedule: { generalInfo: [], timeline: [], summary: [], removed: [] },
         marks: [{ attribute: 'place', before: 'Belém', after: 'Manaus' }],
         seenUpTo: CHANGED,
       })
@@ -350,6 +373,7 @@ describe('GetScheduleUseCase', () => {
       generalInfo: [],
       timeline: [],
       summary: [],
+      removed: [],
     })
   })
 
@@ -362,6 +386,7 @@ describe('GetScheduleUseCase', () => {
       generalInfo: [],
       timeline: [],
       summary: [],
+      removed: [],
     })
   })
 

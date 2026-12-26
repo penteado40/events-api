@@ -30,17 +30,19 @@ describe('GroupLookup', () => {
     expect(await lookup.roleIn(2, ANA.id)).toBe('OWNER')
   })
 
-  it('tells since when the User is an Owner of that Group, by the last change of role', async () => {
-    const joined = { by: null, at: new Date('2026-11-01T12:00:00.000Z') }
-    const promoted = { by: null, at: new Date('2026-11-05T12:00:00.000Z') }
-    members.insert({ groupId: 1, userId: ANA.id, role: 'VIEWER' }, joined)
-    members.insert({ groupId: 2, userId: ANA.id, role: 'OWNER' }, joined)
-    expect(await lookup.ownerSince(1, ANA.id)).toBeNull()
+  it('tells since when the User has their role in that Group: when they joined, or its last change, either way', async () => {
+    const at = (day: string) => ({ by: null, at: new Date(`2026-11-${day}T12:00:00.000Z`) })
+    members.insert({ groupId: 1, userId: ANA.id, role: 'VIEWER' }, at('01'))
+    members.insert({ groupId: 2, userId: ANA.id, role: 'OWNER' }, at('02'))
+    expect(await lookup.roleSince(1, ANA.id)).toEqual(at('01').at)
+    expect(await lookup.roleSince(2, ANA.id)).toEqual(at('02').at)
 
-    members.update({ groupId: 1, userId: ANA.id, role: 'OWNER' }, promoted)
+    members.update({ groupId: 1, userId: ANA.id, role: 'OWNER' }, at('05'))
+    expect(await lookup.roleSince(1, ANA.id)).toEqual(at('05').at)
 
-    expect(await lookup.ownerSince(1, ANA.id)).toEqual(promoted.at)
-    expect(await lookup.ownerSince(2, ANA.id)).toEqual(joined.at)
+    members.update({ groupId: 1, userId: ANA.id, role: 'VIEWER' }, at('09'))
+    expect(await lookup.roleSince(1, ANA.id)).toEqual(at('09').at)
+    expect(await lookup.roleSince(1, 42)).toBeNull()
   })
 
   it('gives every Group member of that Group only, with their role, in the order they joined', async () => {

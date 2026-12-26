@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { InMemoryUnitOfWork } from '../../../../shared/application/testing/in-memory-unit-of-work.js'
 import { AppError } from '../../../../shared/domain/app-error.js'
 import { GroupName } from '../../domain/group-name.vo.js'
 import { TeamName } from '../../domain/team-name.vo.js'
@@ -17,7 +18,7 @@ describe('DeleteTeamUseCase', () => {
     const groups = new InMemoryGroupRepository()
     members = new InMemoryGroupMemberRepository()
     teams = new InMemoryTeamRepository()
-    deleteTeam = new DeleteTeamUseCase(groups, members, teams)
+    deleteTeam = new DeleteTeamUseCase(groups, members, teams, new InMemoryUnitOfWork())
     await groups.create({ name: GroupName.create('Vocal Livre') }, SCRIPT_STAMP)
     await groups.create({ name: GroupName.create('Outro') }, SCRIPT_STAMP)
     await teams.create({ groupId: 1, name: TeamName.create('Banda') }, SCRIPT_STAMP)

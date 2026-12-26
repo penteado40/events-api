@@ -77,7 +77,7 @@ export class PrismaTeamRepository extends TeamRepository {
         data: { teamId: team.id, groupId: team.groupId, userId, ...createdWith(stamp) },
       })
     } catch (error) {
-      // Deleting a Team does not take the Group's lock: it may go between the read and this write.
+      // A safety net: under the Group's lock, no use case deletes the Team between the read and this write.
       if (isForeignKeyViolation(error)) throw new AppError('NOT_FOUND')
       throw error
     }

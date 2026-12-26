@@ -57,13 +57,14 @@ export class GroupLookup {
 
   /**
    * The Group members now in any of these Teams of the Group, each once, with
-   * their role, in the order they joined the Group. A Team that is not of the
-   * Group adds nobody. After lockMembers, in the same UnitOfWork, nobody is put
-   * in or taken out of a Team until it ends; a Team can still be deleted, which
-   * does not wait for that lock.
+   * their role, in the order they joined the Group; null when any of the Teams
+   * is not of the Group. After lockMembers, in the same UnitOfWork, nobody is
+   * put in or taken out of a Team, and no Team is deleted, until it ends.
    */
-  async teamMembers(groupId: number, teamIds: number[]): Promise<GroupMemberRole[]> {
-    const teams = (await this.teams.findByGroup(groupId)).filter((t) => teamIds.includes(t.id))
+  async teamMembers(groupId: number, teamIds: number[]): Promise<GroupMemberRole[] | null> {
+    const wanted = new Set(teamIds)
+    const teams = (await this.teams.findByGroup(groupId)).filter((t) => wanted.has(t.id))
+    if (teams.length < wanted.size) return null
     const inTeams = new Set(teams.flatMap((t) => t.memberIds))
     return (await this.members(groupId)).filter((m) => inTeams.has(m.userId))
   }

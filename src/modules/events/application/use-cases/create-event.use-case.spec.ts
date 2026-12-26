@@ -94,6 +94,55 @@ describe('CreateEventUseCase', () => {
     expect(await participants.findByEvent(event.id)).toEqual([ANA.id])
   })
 
+  it('copies only who is in the Teams chosen, once each, and keeps the copy when a Team changes', async () => {
+    directory.addMember(1, ANA.id, 'OWNER').addMember(1, 7, 'VIEWER').addMember(1, 8, 'VIEWER')
+    directory.addTeam(1, 10, [8, 7]).addTeam(1, 11, [7]).addTeam(1, 12, [ANA.id])
+
+    const { event } = await createEvent.execute({
+      actor: ANA,
+      groupId: 1,
+      name: 'Ensaio da Banda',
+      place: 'Sede',
+      period: MANAUS_PERIOD,
+      participantsFrom: { teamIds: [10, 11] },
+    })
+    directory.addTeam(1, 10, [])
+
+    expect(await participants.findByEvent(event.id)).toEqual([7, 8])
+  })
+
+  it('creates the Event with no Participants when nobody is in the Teams chosen', async () => {
+    directory.addMember(1, ANA.id, 'OWNER').addTeam(1, 10, []).addTeam(1, 11, [])
+
+    const { event } = await createEvent.execute({
+      actor: ANA,
+      groupId: 1,
+      name: 'Ensaio da Banda',
+      place: 'Sede',
+      period: MANAUS_PERIOD,
+      participantsFrom: { teamIds: [10, 11] },
+    })
+
+    expect(await events.findByGroup(1)).toHaveLength(1)
+    expect(await participants.findByEvent(event.id)).toEqual([])
+  })
+
+  it('answers NOT_FOUND when any Team is not of the Group, creating nothing', async () => {
+    directory.addMember(1, ANA.id, 'OWNER').addTeam(1, 10, [ANA.id]).addTeam(2, 20, [])
+
+    await expect(
+      createEvent.execute({
+        actor: ANA,
+        groupId: 1,
+        name: 'Ensaio da Banda',
+        place: 'Sede',
+        period: MANAUS_PERIOD,
+        participantsFrom: { teamIds: [10, 20] },
+      }),
+    ).rejects.toEqual(new AppError('NOT_FOUND'))
+    expect(await events.findByGroup(1)).toEqual([])
+  })
+
   it('lets the Super admin create an Event in any Group', async () => {
     const { event } = await createEvent.execute({
       actor: SUPER_ADMIN,

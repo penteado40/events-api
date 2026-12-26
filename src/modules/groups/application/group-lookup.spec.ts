@@ -70,7 +70,7 @@ describe('GroupLookup', () => {
     expect(await lookup.roleIn(1, ANA.id)).toBeNull()
   })
 
-  it('gives who is in any of the Teams once, in the order they joined, and nobody of another Group', async () => {
+  it('gives who is in any of the Teams once, in the order they joined, and null with a Team of another Group', async () => {
     const [banda, tecnica, outsiders] = await Promise.all([
       teams.create({ groupId: 1, name: TeamName.create('Banda') }, SCRIPT_STAMP),
       teams.create({ groupId: 1, name: TeamName.create('Técnica') }, SCRIPT_STAMP),
@@ -85,10 +85,11 @@ describe('GroupLookup', () => {
     await teams.addMember(tecnica, 5, SCRIPT_STAMP)
     await teams.addMember(outsiders, 7, SCRIPT_STAMP)
 
-    expect(await lookup.teamMembers(1, [banda.id, tecnica.id, outsiders.id])).toEqual([
+    expect(await lookup.teamMembers(1, [banda.id, tecnica.id, banda.id])).toEqual([
       { userId: 5, role: 'VIEWER' },
       { userId: ANA.id, role: 'OWNER' },
     ])
     expect(await lookup.teamMembers(1, [])).toEqual([])
+    expect(await lookup.teamMembers(1, [banda.id, outsiders.id])).toBeNull()
   })
 })

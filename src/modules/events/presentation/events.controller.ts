@@ -51,7 +51,7 @@ export class EventsController {
   @ApiOperation({
     summary: 'Criar um Event',
     description:
-      'O Super admin ou um Owner do Group. O Event nasce em Draft, e todo Group member já vê onde e quando. A lista de Participants nasce como cópia de todos os Group members do momento (Owners e Viewers); quem entra no Group depois não vira Participant dele. Data final antes da inicial: 400 EVENT_PERIOD_INVALID. Quem não é Group member do Group recebe 404; um Viewer, 403.',
+      'O Super admin ou um Owner do Group. O Event nasce em Draft, e todo Group member já vê onde e quando. A lista de Participants nasce como cópia de todos os Group members do momento (Owners e Viewers) ou, com `participantsFrom`, de quem está nos Teams escolhidos, sem repetição; mudar o Group ou os Teams depois não põe ninguém nela, e tirar alguém de um Team não o tira. Se um dos Teams não é do Group, 404, e nada é criado. Data final antes da inicial: 400 EVENT_PERIOD_INVALID. Quem não é Group member do Group recebe 404; um Viewer, 403.',
   })
   @ApiCreatedResponse({ type: EventResponseDto })
   @ApiErrors('EVENT_PERIOD_INVALID', 'FORBIDDEN', 'NOT_FOUND')

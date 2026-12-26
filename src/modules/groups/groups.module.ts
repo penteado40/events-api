@@ -259,8 +259,9 @@ import { TeamsController } from './presentation/teams.controller.js'
         groups: GroupRepository,
         members: GroupMemberRepository,
         teams: TeamRepository,
-      ) => new DeleteTeamUseCase(groups, members, teams),
-      inject: [GroupRepository, GroupMemberRepository, TeamRepository],
+        unitOfWork: UnitOfWork,
+      ) => new DeleteTeamUseCase(groups, members, teams, unitOfWork),
+      inject: [GroupRepository, GroupMemberRepository, TeamRepository, UnitOfWork],
     },
     {
       provide: AddTeamMemberUseCase,

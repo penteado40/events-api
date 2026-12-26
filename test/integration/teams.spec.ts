@@ -516,7 +516,7 @@ describe('Teams', () => {
       await createTeamMember({ groupId, teamId, userId: viewerId })
       await createTeamMember(other)
 
-      expect(await t.app.get(GroupLookup).teamMembers(groupId, [teamId, other.teamId])).toEqual([
+      expect(await t.app.get(GroupLookup).teamMembers(groupId, [teamId])).toEqual([
         { userId: viewerId, role: 'VIEWER' },
       ])
     })

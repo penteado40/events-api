@@ -22,7 +22,7 @@ describe('ListGroupsUseCase', () => {
   it('lists every Group to the Super admin, by name', async () => {
     const result = await listGroups.execute({ actor: SUPER_ADMIN })
 
-    expect(result.map((g) => g.name)).toEqual(['Banda Norte', 'Coral Alegria', 'Vocal Livre'])
+    expect(result.map((r) => r.group.name)).toEqual(['Banda Norte', 'Coral Alegria', 'Vocal Livre'])
   })
 
   it('lists to a User only the Groups they are a Group member of, whatever the role', async () => {
@@ -32,7 +32,7 @@ describe('ListGroupsUseCase', () => {
 
     const result = await listGroups.execute({ actor: ANA })
 
-    expect(result.map((g) => g.name)).toEqual(['Banda Norte', 'Vocal Livre'])
+    expect(result.map((r) => r.group.name)).toEqual(['Banda Norte', 'Vocal Livre'])
   })
 
   it('lists nothing to a User who is in no Group', async () => {

@@ -23,8 +23,22 @@ export class RenameGroupDto extends createZodDto(GroupNameBodySchema) {}
 
 export class GroupResponseDto extends createZodDto(z.object({ data: GroupJsonSchema })) {}
 
+const GroupListItemJsonSchema = GroupJsonSchema.extend({
+  ownerCount: z.number().int().meta({
+    description: 'Quantos Owners o Group tem, Pending users incluídos. 0 é um Group sem Owner.',
+    example: 2,
+  }),
+  memberCount: z.number().int().meta({
+    description:
+      'Quantos Group members o Group tem: Owners e Viewers, Pending users incluídos, os mesmos de GET /groups/{id}/members.',
+    example: 12,
+  }),
+})
+
+export type GroupListItemJson = z.infer<typeof GroupListItemJsonSchema>
+
 export class GroupListResponseDto extends createZodDto(
-  z.object({ data: z.array(GroupJsonSchema) }),
+  z.object({ data: z.array(GroupListItemJsonSchema) }),
 ) {}
 
 /** The domain checks email and phone again (identity); here they are for the 400 and the docs. */

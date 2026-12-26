@@ -81,16 +81,23 @@ describe('Groups', () => {
   })
 
   describe('GET /api/v1/groups', () => {
-    it('lists every Group to the Super admin, by name', async () => {
-      await createGroup({ name: 'Vocal Livre' })
-      await createGroup({ name: 'Banda Norte' })
+    it('lists every Group to the Super admin, by name, with how many Owners and Group members each has', async () => {
+      const vocal = await createGroup({ name: 'Vocal Livre' })
+      const banda = await createGroup({ name: 'Banda Norte' })
+      await createGroup({ name: 'Coral Alegria' })
+      const pending = await createUser({ email: 'pendente.list@example.com', clerkId: null })
+      const bia = await createUser({ email: 'bia.list@example.com' })
+      await createGroupMember({ groupId: vocal.id, userId: pending.id, role: 'OWNER' })
+      await createGroupMember({ groupId: vocal.id, userId: bia.id, role: 'VIEWER' })
+      await createGroupMember({ groupId: banda.id, userId: bia.id, role: 'VIEWER' })
 
       const res = await t.http().get('/api/v1/groups').auth(adminToken, { type: 'bearer' })
 
       expect(res.status).toBe(200)
-      expect(res.body.data.map((g: { name: string }) => g.name)).toEqual([
-        'Banda Norte',
-        'Vocal Livre',
+      expect(res.body.data).toEqual([
+        expect.objectContaining({ name: 'Banda Norte', ownerCount: 0, memberCount: 1 }),
+        expect.objectContaining({ name: 'Coral Alegria', ownerCount: 0, memberCount: 0 }),
+        expect.objectContaining({ name: 'Vocal Livre', ownerCount: 1, memberCount: 2 }),
       ])
     })
 
@@ -109,8 +116,20 @@ describe('Groups', () => {
       expect(res.status).toBe(200)
       expect(res.body).toEqual({
         data: [
-          { id: banda.id, name: 'Banda Norte', createdAt: banda.createdAt.toISOString() },
-          { id: vocal.id, name: 'Vocal Livre', createdAt: vocal.createdAt.toISOString() },
+          {
+            id: banda.id,
+            name: 'Banda Norte',
+            createdAt: banda.createdAt.toISOString(),
+            ownerCount: 1,
+            memberCount: 1,
+          },
+          {
+            id: vocal.id,
+            name: 'Vocal Livre',
+            createdAt: vocal.createdAt.toISOString(),
+            ownerCount: 0,
+            memberCount: 1,
+          },
         ],
       })
     })

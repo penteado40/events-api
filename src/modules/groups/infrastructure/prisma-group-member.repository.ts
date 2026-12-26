@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common'
 import type { Prisma } from '../../../generated/prisma/client.js'
 import { PrismaUnitOfWork } from '../../../shared/infrastructure/prisma-unit-of-work.js'
 import type { GroupMember } from '../domain/group-member.js'
-import { GroupMemberRepository } from '../domain/group-member.repository.js'
+import { type GroupMemberCount, GroupMemberRepository } from '../domain/group-member.repository.js'
 
 @Injectable()
 export class PrismaGroupMemberRepository extends GroupMemberRepository {
@@ -19,6 +19,22 @@ export class PrismaGroupMemberRepository extends GroupMemberRepository {
 
   async findByGroup(groupId: number): Promise<GroupMember[]> {
     return ofGroup(this.unitOfWork.client, groupId)
+  }
+
+  async countByGroups(groupIds: number[]): Promise<Map<number, GroupMemberCount>> {
+    const rows = await this.unitOfWork.client.groupMember.groupBy({
+      by: ['groupId', 'role'],
+      where: { groupId: { in: groupIds } },
+      _count: { _all: true },
+    })
+    const counts = new Map<number, GroupMemberCount>()
+    for (const { groupId, role, _count } of rows) {
+      const count = counts.get(groupId) ?? { ownerCount: 0, memberCount: 0 }
+      if (role === 'OWNER') count.ownerCount += _count._all
+      count.memberCount += _count._all
+      counts.set(groupId, count)
+    }
+    return counts
   }
 
   async roleSince(groupId: number, userId: number): Promise<Date | null> {

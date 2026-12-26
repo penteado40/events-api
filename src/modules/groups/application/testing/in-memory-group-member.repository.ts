@@ -1,6 +1,9 @@
 import type { Stamp } from '../../../../shared/domain/stamp.js'
 import type { GroupMember } from '../../domain/group-member.js'
-import { GroupMemberRepository } from '../../domain/group-member.repository.js'
+import {
+  type GroupMemberCount,
+  GroupMemberRepository,
+} from '../../domain/group-member.repository.js'
 
 export class InMemoryGroupMemberRepository extends GroupMemberRepository {
   private readonly members: { member: GroupMember; stamp: Stamp | null }[] = []
@@ -12,6 +15,21 @@ export class InMemoryGroupMemberRepository extends GroupMemberRepository {
 
   async findByGroup(groupId: number): Promise<GroupMember[]> {
     return this.ofGroup(groupId)
+  }
+
+  async countByGroups(groupIds: number[]): Promise<Map<number, GroupMemberCount>> {
+    return new Map(
+      groupIds
+        .map((id) => [id, this.ofGroup(id)] as const)
+        .filter(([, members]) => members.length > 0)
+        .map(([id, members]) => [
+          id,
+          {
+            ownerCount: members.filter((m) => m.role === 'OWNER').length,
+            memberCount: members.length,
+          },
+        ]),
+    )
   }
 
   async roleSince(groupId: number, userId: number): Promise<Date | null> {

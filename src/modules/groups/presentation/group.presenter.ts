@@ -1,10 +1,12 @@
 import type { ListGroupMembersOutput } from '../application/use-cases/list-group-members.use-case.js'
+import type { ListGroupsOutput } from '../application/use-cases/list-groups.use-case.js'
 import type { GroupActivationLink, GroupUser } from '../application/ports/group-user-accounts.js'
 import type { GroupMember } from '../domain/group-member.js'
 import type { Group } from '../domain/group.entity.js'
 import type {
   ActivationLinkJson,
   GroupJson,
+  GroupListItemJson,
   GroupMemberJson,
   GroupMemberListItemJson,
   GroupRoleJson,
@@ -13,6 +15,14 @@ import type {
 export const GroupPresenter = {
   toJson(group: Group): GroupJson {
     return { id: group.id, name: group.name, createdAt: group.createdAt.toISOString() }
+  },
+
+  toListJson(entries: ListGroupsOutput): GroupListItemJson[] {
+    return entries.map(({ group, ownerCount, memberCount }) => ({
+      ...GroupPresenter.toJson(group),
+      ownerCount,
+      memberCount,
+    }))
   },
 
   toMemberJson(member: GroupMember, user: GroupUser): GroupMemberJson {

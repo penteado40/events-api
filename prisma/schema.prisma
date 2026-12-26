@@ -85,6 +85,8 @@ model User {
   updatedGroupMembers    GroupMember[]             @relation("GroupMemberUpdated")
   createdTeams           Team[]                    @relation("TeamCreated")
   updatedTeams           Team[]                    @relation("TeamUpdated")
+  createdTeamMembers     TeamMember[]              @relation("TeamMemberCreated")
+  updatedTeamMembers     TeamMember[]              @relation("TeamMemberUpdated")
   createdEmailLogs       EmailLog[]                @relation("EmailLogCreated")
   updatedEmailLogs       EmailLog[]                @relation("EmailLogUpdated")
   createdEvents          Event[]                   @relation("EventCreated")
@@ -167,6 +169,8 @@ model GroupMember {
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user  User  @relation("GroupMemberUser", fields: [userId], references: [id], onDelete: Restrict)
 
+  teams TeamMember[]
+
   @@unique([groupId, userId])
   @@index([userId])
   @@map("group_members")
@@ -187,8 +191,33 @@ model Team {
 
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
+  members TeamMember[]
+
   @@unique([groupId, name])
+  @@unique([id, groupId]) // Never collides (id is the key): the target of TeamMember's foreign key
   @@map("teams")
+}
+
+// A Group member in a Team. groupId is in both foreign keys, so the Team and the person are always of
+// the same Group, and who leaves the Group (their group_members row) leaves its Teams in the same statement.
+model TeamMember {
+  id          Int      @id @default(autoincrement())
+  teamId      Int
+  groupId     Int
+  userId      Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById Int? // Author (ADR-0013)
+  updatedById Int?
+  createdBy   User?    @relation("TeamMemberCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy   User?    @relation("TeamMemberUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  team        Team        @relation(fields: [teamId, groupId], references: [id, groupId], onDelete: Cascade)
+  groupMember GroupMember @relation(fields: [groupId, userId], references: [groupId, userId], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([groupId, userId])
+  @@map("team_members")
 }
 
 // Any commitment of a Group (a rehearsal, a trip): only where and when; the rest are Event items.

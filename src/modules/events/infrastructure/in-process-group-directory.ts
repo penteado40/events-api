@@ -27,4 +27,8 @@ export class InProcessGroupDirectory extends GroupDirectory {
   lockMembers(groupId: number): Promise<GroupMemberRole[]> {
     return this.lookup.lockMembers(groupId)
   }
+
+  teamMembers(groupId: number, teamIds: number[]): Promise<GroupMemberRole[]> {
+    return this.lookup.teamMembers(groupId, teamIds)
+  }
 }

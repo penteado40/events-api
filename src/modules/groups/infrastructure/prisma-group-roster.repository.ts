@@ -41,6 +41,7 @@ export class PrismaGroupRosterRepository extends GroupRosterRepository {
           })
         }
         if (removed.length > 0) {
+          // The foreign key of team_members cascades: they leave the Teams of the Group with it.
           await tx.groupMember.deleteMany({ where: { groupId, userId: { in: removed } } })
         }
         if (firstOwner) {

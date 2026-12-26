@@ -6,6 +6,7 @@ export class FakeGroupDirectory extends GroupDirectory {
   private readonly groups = new Set<number>()
   private readonly roles = new Map<string, GroupRole>()
   private readonly since = new Map<string, Date>()
+  private readonly teams = new Map<string, number[]>()
 
   addGroup(groupId: number): this {
     this.groups.add(groupId)
@@ -17,6 +18,12 @@ export class FakeGroupDirectory extends GroupDirectory {
     this.groups.add(groupId)
     this.roles.set(`${groupId}:${userId}`, role)
     this.since.set(`${groupId}:${userId}`, since)
+    return this
+  }
+
+  addTeam(groupId: number, teamId: number, userIds: number[]): this {
+    this.groups.add(groupId)
+    this.teams.set(`${groupId}:${teamId}`, userIds)
     return this
   }
 
@@ -36,6 +43,11 @@ export class FakeGroupDirectory extends GroupDirectory {
   /** The in-memory unit of work already runs one unit at a time: no lock to take. */
   async lockMembers(groupId: number): Promise<GroupMemberRole[]> {
     return this.members(groupId)
+  }
+
+  async teamMembers(groupId: number, teamIds: number[]): Promise<GroupMemberRole[]> {
+    const inTeams = new Set(teamIds.flatMap((id) => this.teams.get(`${groupId}:${id}`) ?? []))
+    return (await this.members(groupId)).filter((m) => inTeams.has(m.userId))
   }
 
   async roleSince(groupId: number, userId: number): Promise<Date | null> {

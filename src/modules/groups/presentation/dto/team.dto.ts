@@ -10,6 +10,10 @@ const TeamJsonSchema = z.object({
   id: z.number().int().meta({ example: 1 }),
   groupId: z.number().int().meta({ example: 1 }),
   name: z.string().meta({ example: 'Banda' }),
+  members: z.array(z.object({ userId: z.number().int().meta({ example: 2 }) })).meta({
+    description:
+      'Quem está no Team, na ordem em que entrou nele. Só o id: nome, telefone e papel vêm de GET /groups/{id}/members.',
+  }),
   createdAt: z.iso.datetime(),
 })
 

@@ -171,7 +171,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Tirar um Owner do Group',
     description:
-      'Só o Super admin (ADR-0017). Nunca o último Owner (409 LAST_OWNER): defina outro antes. Se o User do caminho não é Owner do Group, 404. Quanto a quem chama: quem não é Group member do Group recebe 404; um Group member, 403.',
+      'Só o Super admin (ADR-0017). Quem sai do Group sai de todos os Teams dele. Nunca o último Owner (409 LAST_OWNER): defina outro antes. Se o User do caminho não é Owner do Group, 404. Quanto a quem chama: quem não é Group member do Group recebe 404; um Group member, 403.',
   })
   @ApiNoContentResponse()
   @ApiErrors('FORBIDDEN', 'NOT_FOUND', 'LAST_OWNER')
@@ -224,7 +224,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Sair do Group (Owner)',
     description:
-      'Um Owner sai do Group, menos o último (409 LAST_OWNER). Viewers não saem por conta própria e o Super admin não é Group member (403). Quem não é Group member do Group recebe 404.',
+      'Um Owner sai do Group, e de todos os Teams dele, menos o último (409 LAST_OWNER). Viewers não saem por conta própria e o Super admin não é Group member (403). Quem não é Group member do Group recebe 404.',
   })
   @ApiNoContentResponse()
   @ApiErrors('FORBIDDEN', 'NOT_FOUND', 'LAST_OWNER')
@@ -308,7 +308,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Tirar um Viewer do Group',
     description:
-      'O Super admin ou um Owner do Group. O vínculo some e o Group publica o domain event GroupMemberRemoved depois do commit, por melhor esforço. Nenhum email é enviado. Um Pending user que fica sem nenhum outro vínculo tem o Activation link revogado. Se o User do caminho não é Viewer do Group, 404 (um Owner sai pelas rotas de Owner). Quem não é Group member do Group recebe 404; um Viewer, 403: Viewer não sai por conta própria.',
+      'O Super admin ou um Owner do Group. O vínculo some, a pessoa sai de todos os Teams do Group na mesma transação e o Group publica o domain event GroupMemberRemoved depois do commit, por melhor esforço. Nenhum email é enviado. Um Pending user que fica sem nenhum outro vínculo tem o Activation link revogado. Se o User do caminho não é Viewer do Group, 404 (um Owner sai pelas rotas de Owner). Quem não é Group member do Group recebe 404; um Viewer, 403: Viewer não sai por conta própria.',
   })
   @ApiNoContentResponse()
   @ApiErrors('FORBIDDEN', 'NOT_FOUND')

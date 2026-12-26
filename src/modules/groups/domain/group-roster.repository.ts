@@ -13,6 +13,9 @@ export abstract class GroupRosterRepository {
    * a concurrent writer waits here. Null when the Group does not exist.
    */
   abstract lockByGroup(groupId: number): Promise<GroupRoster | null>
-  /** Writes the roster's changes atomically; a User already in the Group is ALREADY_A_GROUP_MEMBER. */
+  /**
+   * Writes the roster's changes atomically; a User already in the Group is
+   * ALREADY_A_GROUP_MEMBER. Who is taken out of the Group leaves its Teams too.
+   */
   abstract save(roster: GroupRoster): Promise<void>
 }

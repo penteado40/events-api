@@ -17,7 +17,7 @@ export type GroupAction =
   | { type: 'manageOwners'; groupId: number }
   /** Add a Viewer to the Group: the Super admin or an Owner of that Group. */
   | { type: 'manageViewers'; groupId: number }
-  /** Create, rename and delete the Teams of the Group: the Super admin or an Owner of that Group. */
+  /** Create, rename and delete the Teams of the Group, and change who is in them: the Super admin or an Owner of that Group. */
   | { type: 'manageTeams'; groupId: number }
   /** An Owner leaves the Group or demotes themselves to Viewer, on their own. */
   | { type: 'leaveGroup'; groupId: number }

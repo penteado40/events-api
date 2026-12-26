@@ -79,13 +79,14 @@ export class GroupsController {
   @Get()
   @ApiOperation({
     summary: 'Listar os Groups',
-    description: 'O Super admin vê todos; um User vê os Groups de que é Group member. Por nome.',
+    description:
+      'O Super admin vê todos; um User vê os Groups de que é Group member. Por nome, cada um com quantos Owners e Group members tem.',
   })
   @ApiOkResponse({ type: GroupListResponseDto })
   @ApiErrors()
   async list(@CurrentUser() actor: User): Promise<GroupListResponseDto> {
-    const groups = await this.listGroupsUseCase.execute({ actor })
-    return { data: groups.map(GroupPresenter.toJson) }
+    const entries = await this.listGroupsUseCase.execute({ actor })
+    return { data: GroupPresenter.toListJson(entries) }
   }
 
   @Get(':id')

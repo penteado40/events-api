@@ -1,11 +1,20 @@
 import type { GroupMember } from './group-member.js'
 
+/** How many Group members a Group has, by role and in all, Pending users included. */
+export interface GroupMemberCount {
+  ownerCount: number
+  /** Everyone in the Group: Owners and Viewers. */
+  memberCount: number
+}
+
 /** Reads a User's Group members, for their Membership. The writes go through the GroupRoster. */
 export abstract class GroupMemberRepository {
   /** Every Group member of the User, one per Group. */
   abstract findByUser(userId: number): Promise<GroupMember[]>
   /** Every Group member of the Group, in the order they joined. */
   abstract findByGroup(groupId: number): Promise<GroupMember[]>
+  /** How many Group members each of these Groups has, by Group id; one with none is left out. */
+  abstract countByGroups(groupIds: number[]): Promise<Map<number, GroupMemberCount>>
   /**
    * Since when the User has the role they have in the Group: when it last
    * changed, or else when they joined, again included. Null when they are not

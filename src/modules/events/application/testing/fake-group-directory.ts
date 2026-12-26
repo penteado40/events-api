@@ -45,8 +45,10 @@ export class FakeGroupDirectory extends GroupDirectory {
     return this.members(groupId)
   }
 
-  async teamMembers(groupId: number, teamIds: number[]): Promise<GroupMemberRole[]> {
-    const inTeams = new Set(teamIds.flatMap((id) => this.teams.get(`${groupId}:${id}`) ?? []))
+  async teamMembers(groupId: number, teamIds: number[]): Promise<GroupMemberRole[] | null> {
+    const teams = teamIds.map((id) => this.teams.get(`${groupId}:${id}`))
+    if (teams.includes(undefined)) return null
+    const inTeams = new Set(teams.flatMap((userIds) => userIds ?? []))
     return (await this.members(groupId)).filter((m) => inTeams.has(m.userId))
   }
 

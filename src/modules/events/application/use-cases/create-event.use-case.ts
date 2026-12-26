@@ -1,5 +1,6 @@
 import type { Clock } from '../../../../shared/application/clock.js'
 import type { UnitOfWork } from '../../../../shared/application/unit-of-work.js'
+import { AppError } from '../../../../shared/domain/app-error.js'
 import { EventName } from '../../domain/event-name.vo.js'
 import { EventPeriod, type EventPeriodValues } from '../../domain/event-period.vo.js'
 import { EventPlace } from '../../domain/event-place.vo.js'
@@ -16,6 +17,8 @@ export interface CreateEventInput {
   name: string
   place: string
   period: EventPeriodValues
+  /** The Teams of the Group the Participants are copied from; the whole Group when left out. */
+  participantsFrom?: { teamIds: number[] }
 }
 
 export type CreateEventOutput = EventView
@@ -26,8 +29,11 @@ export type CreateEventOutput = EventView
  * date is EVENT_PERIOD_INVALID.
  *
  * The list of Participants is born as a copy of every Group member of the
- * moment (Owners and Viewers), in the same unit of work as the Event: who
- * joins the Group later does not become a Participant of it.
+ * moment (Owners and Viewers) or, with `participantsFrom`, of who is in any of
+ * those Teams, in the same unit of work as the Event: who joins the Group or a
+ * Team later does not become a Participant of it, and who leaves a Team stays
+ * one. Teams with nobody in them give an Event with no Participants; a Team
+ * that is not of the Group is NOT_FOUND.
  */
 export class CreateEventUseCase {
   constructor(
@@ -50,13 +56,17 @@ export class CreateEventUseCase {
     const stamp = { by: input.actor.id, at: now }
 
     return this.unitOfWork.run(async () => {
-      // The roster is held until commit (ADR-0014): a Viewer added or removed
+      // The roster and its Teams are held until commit (ADR-0014): a write on them
       // meanwhile lands either before the copy, and is in it, or after it.
       const members = await this.directory.lockMembers(input.groupId)
+      const going = input.participantsFrom
+        ? await this.directory.teamMembers(input.groupId, input.participantsFrom.teamIds)
+        : members
+      if (!going) throw new AppError('NOT_FOUND')
       const event = await this.events.create(props, stamp)
       await this.participants.create(
         event.id,
-        members.map((m) => m.userId),
+        going.map((m) => m.userId),
         stamp,
       )
       return viewOf(event, now)

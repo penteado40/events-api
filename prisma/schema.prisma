@@ -404,8 +404,9 @@ model EventItemAudienceMember {
 }
 
 // A User who goes to an Event: the list of Participants, a cut of the Group.
-// Born as a copy of the Group members when the Event is created; who joins the
-// Group later is not added. The id keeps the order of the list.
+// Born as a copy of the Group members, or of who is in the Teams chosen, when
+// the Event is created; who joins the Group or a Team later is not added. The
+// id keeps the order of the list.
 model Participant {
   id          Int      @id @default(autoincrement())
   eventId     Int

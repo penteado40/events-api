@@ -16,7 +16,7 @@ export abstract class TeamRepository {
   abstract delete(id: number): Promise<void>
   /**
    * Puts a Group member of the Team's Group in it, who is not in it yet.
-   * NOT_FOUND when the Team is deleted meanwhile. Who leaves the Group leaves
+   * NOT_FOUND when the Team no longer exists. Who leaves the Group leaves
    * its Teams with the same write (GroupRosterRepository.save), not through here.
    */
   abstract addMember(team: Team, userId: number, stamp: Stamp): Promise<void>

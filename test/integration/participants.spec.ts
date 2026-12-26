@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { GroupDirectory } from '../../src/modules/events/application/ports/group-directory.js'
+import { UnitOfWork } from '../../src/shared/application/unit-of-work.js'
 import { createTestApp, type TestApp } from './support/app.js'
 import { testPrisma } from './support/database.js'
 import {
@@ -6,6 +8,8 @@ import {
   createGroup,
   createGroupMember,
   createParticipant,
+  createTeam,
+  createTeamMember,
   createUser,
   sessionTokenFor,
 } from './support/factories.js'
@@ -105,6 +109,97 @@ describe('Participants', () => {
 
       expect(res.status).toBe(400)
       expect(await testPrisma().participant.count()).toBe(0)
+    })
+
+    describe('with participantsFrom', () => {
+      const createFrom = (participantsFrom: unknown) =>
+        t
+          .http()
+          .post(`/api/v1/groups/${groupId}/events`)
+          .auth(ana.token, { type: 'bearer' })
+          .send({ ...MANAUS, participantsFrom })
+      const participantIds = async (eventId: number) =>
+        (
+          await testPrisma().participant.findMany({ where: { eventId }, orderBy: { id: 'asc' } })
+        ).map((r) => r.userId)
+
+      async function team(name: string, ...userIds: number[]) {
+        const { id } = await createTeam({ groupId, name })
+        for (const userId of userIds) await createTeamMember({ groupId, teamId: id, userId })
+        return id
+      }
+
+      it('copies who is in any of the Teams, once each, and keeps them when they leave the Team', async () => {
+        const banda = await team('Banda', duda.id, bia.id)
+        const tecnica = await team('Técnica', bia.id)
+
+        const res = await createFrom({ teamIds: [banda, tecnica] })
+        expect(res.status).toBe(201)
+        const left = await t
+          .http()
+          .delete(`/api/v1/groups/${groupId}/teams/${banda}/members/${duda.id}`)
+          .auth(ana.token, { type: 'bearer' })
+        expect(left.status).toBe(204)
+
+        expect(await participantIds(res.body.data.id)).toEqual([bia.id, duda.id])
+      })
+
+      it('answers 404 with a Team of another Group among them, creating nothing', async () => {
+        const banda = await team('Banda', bia.id)
+        const foreign = await createTeam({ groupId: (await createGroup()).id })
+
+        const res = await createFrom({ teamIds: [banda, foreign.id] })
+
+        expect(res.status).toBe(404)
+        expect(res.body).toEqual(errorOf('NOT_FOUND'))
+        expect(await testPrisma().event.count()).toBe(0)
+      })
+
+      it('refuses no Team at all with 400, naming participantsFrom.teamIds', async () => {
+        const res = await createFrom({ teamIds: [] })
+
+        expect(res.status).toBe(400)
+        expect(res.body.error).toMatchObject({
+          code: 'VALIDATION_ERROR',
+          details: [expect.objectContaining({ path: 'participantsFrom.teamIds' })],
+        })
+      })
+
+      it('makes the deletion of a Team wait for a copy in progress (ADR-0014)', async () => {
+        const banda = await team('Banda', bia.id)
+        const directory = t.app.get(GroupDirectory)
+        let locked!: () => void
+        const hasLock = new Promise<void>((resolve) => (locked = resolve))
+        let release!: () => void
+        const released = new Promise<void>((resolve) => (release = resolve))
+
+        const copy = t.app.get(UnitOfWork).run(async () => {
+          await directory.lockMembers(groupId)
+          locked()
+          await released
+          return directory.teamMembers(groupId, [banda])
+        })
+        await hasLock
+        // Sent from outside the unit: inside it, the app would join its transaction.
+        let deleted = false
+        const deletion = t
+          .http()
+          .delete(`/api/v1/groups/${groupId}/teams/${banda}`)
+          .auth(ana.token, { type: 'bearer' })
+          .then((res) => {
+            deleted = true
+            return res.status
+          })
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        const deletedMeanwhile = deleted
+        release()
+
+        expect(await copy).toEqual([{ userId: bia.id, role: 'VIEWER' }])
+        expect(deletedMeanwhile).toBe(false)
+        expect(await deletion).toBe(204)
+
+        expect((await createFrom({ teamIds: [banda] })).status).toBe(404)
+      })
     })
   })
 

@@ -2,9 +2,9 @@ import type { Stamp } from '../../../shared/domain/stamp.js'
 
 /**
  * The list of Participants of each Event (CONTEXT.md): the Users who go to
- * it, a cut of the Group. Born as a copy of the Group members when the Event
- * is created, in the same unit of work; who joins the Group later is not
- * added.
+ * it, a cut of the Group. Born as a copy of the Group members, or of who is
+ * in the Teams chosen, when the Event is created, in the same unit of work;
+ * who joins the Group or a Team later is not added.
  */
 export abstract class ParticipantRepository {
   /** Adds the Users, in the order given, to the Participants of the Event. */

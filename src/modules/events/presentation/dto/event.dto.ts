@@ -119,7 +119,27 @@ const ParticipantJsonSchema = z.object({
 export type ParticipantJson = z.infer<typeof ParticipantJsonSchema>
 
 export class CreateEventDto extends createZodDto(
-  z.strictObject({ name: eventNameSchema, place: eventPlaceSchema, period: EventPeriodSchema }),
+  z.strictObject({
+    name: eventNameSchema,
+    place: eventPlaceSchema,
+    period: EventPeriodSchema,
+    participantsFrom: z
+      .strictObject({
+        teamIds: z
+          .array(z.number().int().positive())
+          .min(1)
+          .meta({
+            description:
+              'Os Teams do Group de onde copiar. A ordem e as repetições não importam; pelo menos um (lista vazia é 400), e um que não é do Group é 404. Se nenhum deles tem ninguém, o Event nasce sem Participants.',
+            example: [1],
+          }),
+      })
+      .optional()
+      .meta({
+        description:
+          'De onde nasce a lista de Participants: quem está em qualquer um destes Teams agora, cada pessoa uma vez. Sem ele, todos os Group members.',
+      }),
+  }),
 ) {}
 
 export class EditEventDto extends createZodDto(

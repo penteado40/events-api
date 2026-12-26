@@ -31,16 +31,16 @@ const fieldHighlightSchema = z.boolean().meta({
   example: true,
 })
 
+const looseNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(FIELD_PERSON_NAME_MAX_LENGTH)
+  .meta({ description: 'Um nome solto, de quem não tem login.', example: 'Seu Raimundo' })
+
 const personEntrySchema = z.union([
   z.strictObject({ userId: z.number().int().positive().meta({ example: 2 }) }),
-  z.strictObject({
-    name: z
-      .string()
-      .trim()
-      .min(1)
-      .max(FIELD_PERSON_NAME_MAX_LENGTH)
-      .meta({ description: 'Um nome solto, de quem não tem login.', example: 'Seu Raimundo' }),
-  }),
+  z.strictObject({ name: looseNameSchema }),
 ])
 
 /** Each User once, and each loose name once, ignoring case. */
@@ -142,6 +142,20 @@ export class EditFieldDto extends createZodDto(
     .refine((body) => body.value === undefined || body.people === undefined, {
       message: 'Um Field nunca mistura tipos: value ou people.',
     }),
+) {}
+
+export class LinkLooseNameDto extends createZodDto(
+  z.strictObject({
+    name: looseNameSchema.meta({
+      description:
+        'O nome solto, exatamente como está nos Fields: maiúsculas e minúsculas contam; espaços em volta, não.',
+      example: 'Seu Raimundo',
+    }),
+    userId: z.number().int().positive().meta({
+      description: 'O Participant do Event que entra no lugar do nome.',
+      example: 2,
+    }),
+  }),
 ) {}
 
 export class ReorderFieldsDto extends createZodDto(

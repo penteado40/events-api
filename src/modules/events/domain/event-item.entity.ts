@@ -242,6 +242,8 @@ export class EventItem {
    * Refuses any write in a Cancelled Event item (EVENT_ITEM_CANCELLED): it is
    * frozen until uncancelled. Besides `uncancel()`, only what is not an edit
    * of the item writes in a Cancelled one: `moveTo()` and `dropFromAudience()`.
+   * Its Fields are frozen with it, but for a loose name linked in the whole
+   * Event (LinkLooseNameUseCase).
    */
   assertWritable(): void {
     if (this.props.state === 'CANCELLED') throw new AppError('EVENT_ITEM_CANCELLED')

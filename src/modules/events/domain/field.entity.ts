@@ -99,11 +99,16 @@ function entryOf(entry: PersonEntry): PersonEntry {
     if (!Number.isInteger(entry.userId) || entry.userId <= 0) throw new AppError('VALIDATION_ERROR')
     return { userId: entry.userId }
   }
-  const name = entry.name.trim()
+  return { name: looseName(entry.name) }
+}
+
+/** A loose name as a Field keeps it: trimmed, from 1 to 100 characters. */
+export function looseName(raw: string): string {
+  const name = raw.trim()
   if (name.length === 0 || name.length > FIELD_PERSON_NAME_MAX_LENGTH) {
     throw new AppError('VALIDATION_ERROR')
   }
-  return { name }
+  return name
 }
 
 /**
@@ -220,7 +225,8 @@ export interface FieldSnapshot {
 /**
  * A free piece of information inside an Event item (CONTEXT.md, Field), with
  * a name and a value of one type only. The item it is in guards it: a write
- * on a Field of a Cancelled item or Event is refused before it gets here.
+ * on a Field of a Cancelled item or Event is refused before it gets here, but
+ * for a loose name linked in the whole Event, Cancelled items included.
  */
 export class Field {
   private constructor(private readonly props: FieldProps) {}
@@ -294,6 +300,25 @@ export class Field {
     }
     if (edit.text) throw new AppError('VALIDATION_ERROR')
     return edit.people ? peopleValue(edit.people) : copyOf(current)
+  }
+
+  /**
+   * Puts the User in the place of a loose name (CONTEXT.md, Field), the exact
+   * one: another case is another name here. A User already in the Field keeps
+   * their place and the name just leaves, since each User is in it once.
+   * Answers whether the name was there; without it, nothing changes.
+   */
+  linkLooseName(name: string, userId: number, stamp: Stamp): boolean {
+    const { value } = this.props
+    if (value.kind !== 'PEOPLE') return false
+    const isTheName = (entry: PersonEntry) => !isUserEntry(entry) && entry.name === name
+    if (!value.people.some(isTheName)) return false
+    const people = usersIn(value.people).includes(userId)
+      ? value.people.filter((entry) => !isTheName(entry))
+      : value.people.map((entry) => (isTheName(entry) ? { userId } : entry))
+    this.props.value = { kind: 'PEOPLE', people }
+    this.touch(stamp)
+    return true
   }
 
   /** Takes a new place among the Fields of the item; its Author is who reordered (ADR-0013). */

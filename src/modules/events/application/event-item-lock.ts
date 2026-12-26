@@ -12,7 +12,7 @@ export interface LockedEventItem {
   event: Event
   /** The item, under its lock: as the last write left it. */
   item: EventItem
-  /** Its Fields, in the order of the production, read under its lock: the ones that stand. */
+  /** Its Fields, in the order of the production, read under the Event's lock: the ones that stand. */
   fields: Field[]
   reach: ItemReachContext
 }
@@ -24,7 +24,7 @@ export interface LockedEventItem {
  * the Changes land, and the Participants are held with the Event. Under the
  * Event's lock, a cancel that came first freezes the item: EVENT_CANCELLED;
  * under the item's, a delete that came first leaves NOT_FOUND. Its Fields are
- * read under the item's lock, which every write of them takes, so the people
+ * read under the Event's lock, which every write of them takes, so the people
  * in them, whom the reach rule weighs, are the ones that stand. Whether a
  * Cancelled item takes the write is the caller's to say (uncancel does).
  */

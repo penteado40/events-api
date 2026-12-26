@@ -15,6 +15,7 @@ import { CancelEventUseCase } from '../application/use-cases/cancel-event.use-ca
 import { CreateEventUseCase } from '../application/use-cases/create-event.use-case.js'
 import { EditEventUseCase } from '../application/use-cases/edit-event.use-case.js'
 import { GetEventUseCase } from '../application/use-cases/get-event.use-case.js'
+import { LinkLooseNameUseCase } from '../application/use-cases/link-loose-name.use-case.js'
 import { ListEventsUseCase } from '../application/use-cases/list-events.use-case.js'
 import { ListParticipantsUseCase } from '../application/use-cases/list-participants.use-case.js'
 import { PublishEventUseCase } from '../application/use-cases/publish-event.use-case.js'
@@ -28,7 +29,9 @@ import {
   EventResponseDto,
   ParticipantListResponseDto,
 } from './dto/event.dto.js'
+import { FieldsResponseDto, LinkLooseNameDto } from './dto/field.dto.js'
 import { EventPresenter } from './event.presenter.js'
+import { FieldPresenter } from './field.presenter.js'
 
 @ApiTags('events')
 @Controller()
@@ -44,6 +47,7 @@ export class EventsController {
     private readonly listParticipantsUseCase: ListParticipantsUseCase,
     private readonly addParticipantUseCase: AddParticipantUseCase,
     private readonly removeParticipantUseCase: RemoveParticipantUseCase,
+    private readonly linkLooseNameUseCase: LinkLooseNameUseCase,
   ) {}
 
   @Post('groups/:id/events')
@@ -144,6 +148,24 @@ export class EventsController {
     @Param('userId', ParseIdPipe) userId: number,
   ): Promise<void> {
     await this.removeParticipantUseCase.execute({ actor, eventId, userId })
+  }
+
+  @Post('events/:id/loose-names/link')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Vincular um nome solto a um User em todo o Event',
+    description:
+      'O Super admin ou um Owner do Group do Event troca um nome solto por um Participant em todos os Fields de pessoas do Event que têm exatamente aquele nome, também nos Event items em Draft e nos Cancelled; responde os Fields trocados. A pessoa entra no lugar do nome; no Field em que ela já está, o nome só sai. Tudo numa transação: cada Field trocado vira uma Change do Event item dele no Change log, e a pessoa passa a ver os itens em que estava como nome solto (os em Draft, só depois de publicados). Um User que não é Participant: 409 NOT_A_PARTICIPANT; um nome que não está em nenhum Field do Event: 404. Um Event Cancelled está congelado: 409 EVENT_CANCELLED. Quanto a quem chama: quem não é Group member do Group recebe 404; um Viewer, 403.',
+  })
+  @ApiOkResponse({ type: FieldsResponseDto })
+  @ApiErrors('NOT_A_PARTICIPANT', 'EVENT_CANCELLED', 'FORBIDDEN', 'NOT_FOUND')
+  async linkLooseName(
+    @CurrentUser() actor: User,
+    @Param('id', ParseIdPipe) eventId: number,
+    @Body() body: LinkLooseNameDto,
+  ): Promise<FieldsResponseDto> {
+    const views = await this.linkLooseNameUseCase.execute({ actor, eventId, ...body })
+    return { data: views.map(FieldPresenter.toJson) }
   }
 
   @Patch('events/:id')

@@ -1,34 +1,50 @@
 import { Injectable } from '@nestjs/common'
-import type { Team as PrismaTeam } from '../../../generated/prisma/client.js'
+import type { Prisma } from '../../../generated/prisma/client.js'
 import { AppError } from '../../../shared/domain/app-error.js'
 import { createdWith, type Stamp } from '../../../shared/domain/stamp.js'
-import { isUniqueViolation } from '../../../shared/infrastructure/prisma-errors.js'
-import { PrismaService } from '../../../shared/infrastructure/prisma.service.js'
+import {
+  isForeignKeyViolation,
+  isUniqueViolation,
+} from '../../../shared/infrastructure/prisma-errors.js'
+import { PrismaUnitOfWork } from '../../../shared/infrastructure/prisma-unit-of-work.js'
 import type { NewTeamProps, Team } from '../domain/team.entity.js'
 import { TeamRepository } from '../domain/team.repository.js'
 
 const BY_NAME = [{ name: 'asc' as const }, { id: 'asc' as const }]
+const WITH_MEMBERS = {
+  members: { select: { userId: true }, orderBy: { id: 'asc' as const } },
+} satisfies Prisma.TeamInclude
+
+type TeamRow = Prisma.TeamGetPayload<{ include: typeof WITH_MEMBERS }>
 
 @Injectable()
 export class PrismaTeamRepository extends TeamRepository {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(private readonly unitOfWork: PrismaUnitOfWork) {
     super()
   }
 
   async findInGroup(groupId: number, id: number): Promise<Team | null> {
-    const row = await this.prisma.team.findFirst({ where: { id, groupId } })
+    const row = await this.unitOfWork.client.team.findFirst({
+      where: { id, groupId },
+      include: WITH_MEMBERS,
+    })
     return row ? toDomain(row) : null
   }
 
   async findByGroup(groupId: number): Promise<Team[]> {
-    const rows = await this.prisma.team.findMany({ where: { groupId }, orderBy: BY_NAME })
+    const rows = await this.unitOfWork.client.team.findMany({
+      where: { groupId },
+      orderBy: BY_NAME,
+      include: WITH_MEMBERS,
+    })
     return rows.map(toDomain)
   }
 
   async create(props: NewTeamProps, stamp: Stamp): Promise<Team> {
     try {
-      const row = await this.prisma.team.create({
+      const row = await this.unitOfWork.client.team.create({
         data: { groupId: props.groupId, name: props.name.value, ...createdWith(stamp) },
+        include: WITH_MEMBERS,
       })
       return toDomain(row)
     } catch (error) {
@@ -40,7 +56,7 @@ export class PrismaTeamRepository extends TeamRepository {
 
   async save(team: Team): Promise<void> {
     try {
-      await this.prisma.team.update({
+      await this.unitOfWork.client.team.update({
         where: { id: team.id },
         data: { name: team.name, updatedAt: team.updatedAt, updatedById: team.updatedById },
       })
@@ -52,15 +68,32 @@ export class PrismaTeamRepository extends TeamRepository {
 
   async delete(id: number): Promise<void> {
     // deleteMany: a concurrent delete of the same Team is not an error.
-    await this.prisma.team.deleteMany({ where: { id } })
+    await this.unitOfWork.client.team.deleteMany({ where: { id } })
+  }
+
+  async addMember(team: Team, userId: number, stamp: Stamp): Promise<void> {
+    try {
+      await this.unitOfWork.client.teamMember.create({
+        data: { teamId: team.id, groupId: team.groupId, userId, ...createdWith(stamp) },
+      })
+    } catch (error) {
+      // Deleting a Team does not take the Group's lock: it may go between the read and this write.
+      if (isForeignKeyViolation(error)) throw new AppError('NOT_FOUND')
+      throw error
+    }
+  }
+
+  async removeMember(team: Team, userId: number): Promise<void> {
+    await this.unitOfWork.client.teamMember.deleteMany({ where: { teamId: team.id, userId } })
   }
 }
 
-function toDomain(row: PrismaTeam): Team {
+function toDomain(row: TeamRow): Team {
   return {
     id: row.id,
     groupId: row.groupId,
     name: row.name,
+    memberIds: row.members.map((m) => m.userId),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     createdById: row.createdById,

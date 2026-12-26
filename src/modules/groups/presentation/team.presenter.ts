@@ -7,6 +7,7 @@ export const TeamPresenter = {
       id: team.id,
       groupId: team.groupId,
       name: team.name,
+      members: team.memberIds.map((userId) => ({ userId })),
       createdAt: team.createdAt.toISOString(),
     }
   },

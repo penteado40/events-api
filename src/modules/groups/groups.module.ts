@@ -14,6 +14,8 @@ import { GroupMailer } from './application/ports/group-mailer.js'
 import { GroupUserAccounts } from './application/ports/group-user-accounts.js'
 import { OnGroupMemberRemovedHandler } from './application/handlers/on-group-member-removed.handler.js'
 import { GroupUsers } from './application/ports/group-users.js'
+import { AddTeamMemberUseCase } from './application/use-cases/add-team-member.use-case.js'
+import { RemoveTeamMemberUseCase } from './application/use-cases/remove-team-member.use-case.js'
 import { AddOwnerUseCase } from './application/use-cases/add-owner.use-case.js'
 import { AddViewerUseCase } from './application/use-cases/add-viewer.use-case.js'
 import { CreateGroupUseCase } from './application/use-cases/create-group.use-case.js'
@@ -42,7 +44,6 @@ import { InProcessGroupMailer } from './infrastructure/in-process-group-mailer.j
 import { InProcessGroupUserAccounts } from './infrastructure/in-process-group-user-accounts.js'
 import { InProcessGroupUsers } from './infrastructure/in-process-group-users.js'
 import { PrismaGroupRosterRepository } from './infrastructure/prisma-group-roster.repository.js'
-import { PrismaTeamRepository } from './infrastructure/prisma-team.repository.js'
 import { GroupsController } from './presentation/groups.controller.js'
 import { TeamsController } from './presentation/teams.controller.js'
 
@@ -51,7 +52,6 @@ import { TeamsController } from './presentation/teams.controller.js'
   imports: [GroupsPersistenceModule, IdentityAccountsModule, IdentityQueriesModule, EmailsModule],
   controllers: [GroupsController, TeamsController],
   providers: [
-    { provide: TeamRepository, useClass: PrismaTeamRepository },
     { provide: GroupRosterRepository, useClass: PrismaGroupRosterRepository },
     {
       provide: GroupUserAccounts,
@@ -261,6 +261,27 @@ import { TeamsController } from './presentation/teams.controller.js'
         teams: TeamRepository,
       ) => new DeleteTeamUseCase(groups, members, teams),
       inject: [GroupRepository, GroupMemberRepository, TeamRepository],
+    },
+    {
+      provide: AddTeamMemberUseCase,
+      useFactory: (
+        groups: GroupRepository,
+        members: GroupMemberRepository,
+        teams: TeamRepository,
+        unitOfWork: UnitOfWork,
+        clock: Clock,
+      ) => new AddTeamMemberUseCase(groups, members, teams, unitOfWork, clock),
+      inject: [GroupRepository, GroupMemberRepository, TeamRepository, UnitOfWork, Clock],
+    },
+    {
+      provide: RemoveTeamMemberUseCase,
+      useFactory: (
+        groups: GroupRepository,
+        members: GroupMemberRepository,
+        teams: TeamRepository,
+        unitOfWork: UnitOfWork,
+      ) => new RemoveTeamMemberUseCase(groups, members, teams, unitOfWork),
+      inject: [GroupRepository, GroupMemberRepository, TeamRepository, UnitOfWork],
     },
   ],
 })

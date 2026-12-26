@@ -74,6 +74,15 @@ export async function createTeam(options: { groupId: number; name?: string }) {
   })
 }
 
+/** A Group member in a Team, written straight to the table, to arrange state without the routes. */
+export async function createTeamMember(options: {
+  groupId: number
+  teamId: number
+  userId: number
+}) {
+  return testPrisma().teamMember.create({ data: options })
+}
+
 /**
  * An Event written straight to the table, to arrange state without the routes.
  * Born in Draft unless a state is given; a Cancelled one was cancelled from

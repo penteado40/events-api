@@ -1,18 +1,22 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { GroupName } from '../domain/group-name.vo.js'
+import { TeamName } from '../domain/team-name.vo.js'
 import { GroupLookup } from './group-lookup.js'
 import { ANA, SCRIPT_STAMP } from './testing/groups-fixtures.js'
 import { InMemoryGroupMemberRepository } from './testing/in-memory-group-member.repository.js'
 import { InMemoryGroupRepository } from './testing/in-memory-group.repository.js'
+import { InMemoryTeamRepository } from './testing/in-memory-team.repository.js'
 
 describe('GroupLookup', () => {
   let members: InMemoryGroupMemberRepository
+  let teams: InMemoryTeamRepository
   let lookup: GroupLookup
 
   beforeEach(async () => {
     const groups = new InMemoryGroupRepository()
     members = new InMemoryGroupMemberRepository()
-    lookup = new GroupLookup(groups, members)
+    teams = new InMemoryTeamRepository()
+    lookup = new GroupLookup(groups, members, teams)
     await groups.create({ name: GroupName.create('Vocal Livre') }, SCRIPT_STAMP)
     await groups.create({ name: GroupName.create('Coral') }, SCRIPT_STAMP)
   })
@@ -64,5 +68,27 @@ describe('GroupLookup', () => {
     members.add({ groupId: 2, userId: ANA.id, role: 'OWNER' })
 
     expect(await lookup.roleIn(1, ANA.id)).toBeNull()
+  })
+
+  it('gives who is in any of the Teams once, in the order they joined, and nobody of another Group', async () => {
+    const [banda, tecnica, outsiders] = await Promise.all([
+      teams.create({ groupId: 1, name: TeamName.create('Banda') }, SCRIPT_STAMP),
+      teams.create({ groupId: 1, name: TeamName.create('Técnica') }, SCRIPT_STAMP),
+      teams.create({ groupId: 2, name: TeamName.create('Cantores') }, SCRIPT_STAMP),
+    ])
+    members.add({ groupId: 1, userId: 5, role: 'VIEWER' })
+    members.add({ groupId: 1, userId: ANA.id, role: 'OWNER' })
+    members.add({ groupId: 1, userId: 7, role: 'VIEWER' })
+    members.add({ groupId: 2, userId: 7, role: 'VIEWER' })
+    await teams.addMember(banda, ANA.id, SCRIPT_STAMP)
+    await teams.addMember(tecnica, ANA.id, SCRIPT_STAMP)
+    await teams.addMember(tecnica, 5, SCRIPT_STAMP)
+    await teams.addMember(outsiders, 7, SCRIPT_STAMP)
+
+    expect(await lookup.teamMembers(1, [banda.id, tecnica.id, outsiders.id])).toEqual([
+      { userId: 5, role: 'VIEWER' },
+      { userId: ANA.id, role: 'OWNER' },
+    ])
+    expect(await lookup.teamMembers(1, [])).toEqual([])
   })
 })

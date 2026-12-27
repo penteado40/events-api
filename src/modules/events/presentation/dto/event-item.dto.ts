@@ -54,25 +54,57 @@ const itemPlaceSchema = z
       'Onde o Event item acontece: nome, endereço e fuso, cada um opcional, mas não todos vazios.',
   })
 
+const AUDIENCE_DESCRIPTION =
+  'Quem o Event item alcança: "Todos" (ALL), que acompanha a lista de Participants, ou uma lista de pessoas escolhidas (SELECTED), que não muda sozinha; quem deixa de ser Participant sai dela, e se era a última pessoa o Audience volta para "Todos". A produção sempre vê o item.'
+
+const allAudienceSchema = z.strictObject({ kind: z.literal('ALL') })
+
+/** The Audience as it is read: only people, never the Teams they came from. */
 const audienceSchema = z
   .discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('ALL') }),
+    allAudienceSchema,
     z.strictObject({
       kind: z.literal('SELECTED'),
       userIds: z
         .array(z.number().int().positive())
         .min(1)
         .meta({
-          description:
-            'Os User ids das pessoas escolhidas, só entre os Participants do Event (senão 409 NOT_A_PARTICIPANT). A ordem e as repetições não importam; pelo menos uma pessoa (lista vazia é 400), e para alcançar todos use ALL.',
+          description: 'Os User ids das pessoas escolhidas, cada uma uma vez, em ordem crescente.',
           example: [2, 3],
         }),
     }),
   ])
+  .meta({ description: AUDIENCE_DESCRIPTION, example: { kind: 'SELECTED', userIds: [2, 3] } })
+
+/** The Audience as it is chosen: Teams are a shortcut, copied as people when saved. */
+const audienceChoiceSchema = z
+  .discriminatedUnion('kind', [
+    allAudienceSchema,
+    z
+      .strictObject({
+        kind: z.literal('SELECTED'),
+        teamIds: z
+          .array(z.number().int().positive())
+          .optional()
+          .meta({
+            description:
+              'Teams do Group como atalho, opcional: ao salvar, entra na lista quem deles é Participant do Event agora; quem não é fica de fora, sem erro. O Audience não guarda os Teams: mudar um Team depois não muda o Audience. A ordem e as repetições não importam; um Team que não é do Group é 404. Se ninguém deles é Participant e userIds está vazio, 400 AUDIENCE_EMPTY.',
+            example: [1],
+          }),
+        userIds: z.array(z.number().int().positive()).meta({
+          description:
+            'Os User ids das pessoas escolhidas uma a uma, só entre os Participants do Event (senão 409 NOT_A_PARTICIPANT). A ordem e as repetições não importam. Pode ser vazio só com algum Team em teamIds (senão 400), e para alcançar todos use ALL.',
+          example: [2, 3],
+        }),
+      })
+      .refine((choice) => choice.userIds.length > 0 || (choice.teamIds ?? []).length > 0, {
+        message: 'Escolha ao menos uma pessoa ou um Team.',
+        path: ['userIds'],
+      }),
+  ])
   .meta({
-    description:
-      'Quem o Event item alcança: "Todos" (ALL), que acompanha a lista de Participants, ou uma lista de pessoas escolhidas (SELECTED), que não muda sozinha; quem deixa de ser Participant sai dela, e se era a última pessoa o Audience volta para "Todos". A produção sempre vê o item.',
-    example: { kind: 'SELECTED', userIds: [2, 3] },
+    description: AUDIENCE_DESCRIPTION,
+    example: { kind: 'SELECTED', teamIds: [1], userIds: [2, 3] },
   })
 
 const itemHighlightSchema = z.boolean().meta({
@@ -294,7 +326,7 @@ export class EditEventItemDto extends createZodDto(
       place: itemPlaceSchema.optional().meta({
         description: 'O lugar inteiro, trocado de uma vez; null apaga.',
       }),
-      audience: audienceSchema.optional(),
+      audience: audienceChoiceSchema.optional(),
       highlight: itemHighlightSchema.optional(),
     })
     .refine((body) => Object.keys(body).length > 0, { message: 'Envie ao menos um campo.' }),

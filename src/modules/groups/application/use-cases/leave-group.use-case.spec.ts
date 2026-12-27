@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FakeEventPublisher } from '../../../../shared/application/testing/fake-event-publisher.js'
+import { FixedClock } from '../../../../shared/application/testing/fixed-clock.js'
 import { InMemoryUnitOfWork } from '../../../../shared/application/testing/in-memory-unit-of-work.js'
 import { AppError } from '../../../../shared/domain/app-error.js'
 import { GroupName } from '../../domain/group-name.vo.js'
@@ -10,16 +12,26 @@ import { LeaveGroupUseCase } from './leave-group.use-case.js'
 
 const BIA = { id: 3, isSuperAdmin: false }
 
+const NOW = new Date('2026-11-09T12:00:00.000Z')
+
 describe('LeaveGroupUseCase', () => {
+  let published: FakeEventPublisher
   let members: InMemoryGroupMemberRepository
   let rosters: InMemoryGroupRosterRepository
   let leave: LeaveGroupUseCase
 
   beforeEach(async () => {
     const groups = new InMemoryGroupRepository()
+    published = new FakeEventPublisher()
     members = new InMemoryGroupMemberRepository()
     rosters = new InMemoryGroupRosterRepository(groups, members)
-    leave = new LeaveGroupUseCase(rosters, members, new InMemoryUnitOfWork())
+    leave = new LeaveGroupUseCase(
+      rosters,
+      members,
+      published,
+      new InMemoryUnitOfWork(),
+      new FixedClock(NOW),
+    )
     await groups.create({ name: GroupName.create('Vocal Livre') }, SCRIPT_STAMP)
     members.add({ groupId: 1, userId: ANA.id, role: 'OWNER' })
   })
@@ -31,6 +43,9 @@ describe('LeaveGroupUseCase', () => {
 
     expect(members.ofGroup(1)).toEqual([{ groupId: 1, userId: BIA.id, role: 'OWNER' }])
     expect(rosters.locks()).toEqual([1])
+    expect(published.published()).toEqual([
+      { type: 'GroupMemberRemoved', groupId: 1, userId: ANA.id, role: 'OWNER', occurredAt: NOW },
+    ])
   })
 
   it('refuses the last Owner with LAST_OWNER', async () => {
@@ -39,6 +54,7 @@ describe('LeaveGroupUseCase', () => {
     await expect(leave.execute({ actor: ANA, groupId: 1 })).rejects.toEqual(
       new AppError('LAST_OWNER'),
     )
+    expect(published.published()).toEqual([])
     expect(members.ofGroup(1)).toHaveLength(2)
   })
 

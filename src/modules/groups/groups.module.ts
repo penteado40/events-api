@@ -164,9 +164,11 @@ import { TeamsController } from './presentation/teams.controller.js'
       useFactory: (
         rosters: GroupRosterRepository,
         members: GroupMemberRepository,
+        events: EventPublisher,
         unitOfWork: UnitOfWork,
-      ) => new RemoveOwnerUseCase(rosters, members, unitOfWork),
-      inject: [GroupRosterRepository, GroupMemberRepository, UnitOfWork],
+        clock: Clock,
+      ) => new RemoveOwnerUseCase(rosters, members, events, unitOfWork, clock),
+      inject: [GroupRosterRepository, GroupMemberRepository, EventPublisher, UnitOfWork, Clock],
     },
     {
       provide: RemoveViewerUseCase,
@@ -210,9 +212,11 @@ import { TeamsController } from './presentation/teams.controller.js'
       useFactory: (
         rosters: GroupRosterRepository,
         members: GroupMemberRepository,
+        events: EventPublisher,
         unitOfWork: UnitOfWork,
-      ) => new LeaveGroupUseCase(rosters, members, unitOfWork),
-      inject: [GroupRosterRepository, GroupMemberRepository, UnitOfWork],
+        clock: Clock,
+      ) => new LeaveGroupUseCase(rosters, members, events, unitOfWork, clock),
+      inject: [GroupRosterRepository, GroupMemberRepository, EventPublisher, UnitOfWork, Clock],
     },
     {
       provide: DemoteSelfUseCase,

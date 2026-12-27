@@ -3,6 +3,7 @@ import { AppError } from '../../../shared/domain/app-error.js'
 import type { GroupMember } from './group-member.js'
 import { GroupRoster } from './group-roster.js'
 
+const AT = new Date('2026-11-09T12:00:00.000Z')
 const STAMP = { by: 1, at: new Date('2026-11-02T12:00:00.000Z') }
 
 function owner(userId: number): GroupMember {
@@ -17,8 +18,6 @@ function rosterOf(members: GroupMember[], hasHadOwner = true): GroupRoster {
 
 describe('GroupRoster', () => {
   describe('removeViewer', () => {
-    const AT = new Date('2026-11-09T12:00:00.000Z')
-
     it('takes the Viewer out and records GroupMemberRemoved, once', () => {
       const roster = rosterOf([owner(2), viewer(4)])
 
@@ -27,7 +26,7 @@ describe('GroupRoster', () => {
       expect(roster.members).toEqual([owner(2)])
       expect(roster.changes().removed).toEqual([4])
       expect(roster.pullEvents()).toEqual([
-        { type: 'GroupMemberRemoved', groupId: 10, userId: 4, occurredAt: AT },
+        { type: 'GroupMemberRemoved', groupId: 10, userId: 4, role: 'VIEWER', occurredAt: AT },
       ])
       expect(roster.pullEvents()).toEqual([])
     })
@@ -89,16 +88,19 @@ describe('GroupRoster', () => {
     it('removes an Owner while another Owner stays', () => {
       const roster = rosterOf([owner(2), owner(3), viewer(4)])
 
-      roster.removeOwner(2)
+      roster.removeOwner(2, AT)
 
       expect(roster.members).toEqual([owner(3), viewer(4)])
       expect(roster.changes()).toMatchObject({ removed: [2], roleChanges: [] })
+      expect(roster.pullEvents()).toEqual([
+        { type: 'GroupMemberRemoved', groupId: 10, userId: 2, role: 'OWNER', occurredAt: AT },
+      ])
     })
 
     it('refuses to remove the last Owner with LAST_OWNER, even with Viewers left', () => {
       const roster = rosterOf([owner(2), viewer(4)])
 
-      expect(() => roster.removeOwner(2)).toThrow(new AppError('LAST_OWNER'))
+      expect(() => roster.removeOwner(2, AT)).toThrow(new AppError('LAST_OWNER'))
       expect(roster.members).toEqual([owner(2), viewer(4)])
       expect(roster.changes()).toMatchObject({ removed: [], roleChanges: [] })
     })
@@ -106,8 +108,8 @@ describe('GroupRoster', () => {
     it('answers NOT_FOUND for a Viewer or someone not in the Group', () => {
       const roster = rosterOf([owner(2), owner(3), viewer(4)])
 
-      expect(() => roster.removeOwner(4)).toThrow(new AppError('NOT_FOUND'))
-      expect(() => roster.removeOwner(99)).toThrow(new AppError('NOT_FOUND'))
+      expect(() => roster.removeOwner(4, AT)).toThrow(new AppError('NOT_FOUND'))
+      expect(() => roster.removeOwner(99, AT)).toThrow(new AppError('NOT_FOUND'))
     })
   })
 
@@ -180,7 +182,7 @@ describe('GroupRoster', () => {
     it('has no Owner to remove or demote', () => {
       const roster = rosterOf([viewer(4)], false)
 
-      expect(() => roster.removeOwner(4)).toThrow(new AppError('NOT_FOUND'))
+      expect(() => roster.removeOwner(4, AT)).toThrow(new AppError('NOT_FOUND'))
       expect(() => roster.demoteOwner(4, STAMP)).toThrow(new AppError('NOT_FOUND'))
     })
   })
@@ -189,9 +191,9 @@ describe('GroupRoster', () => {
     it('lets only the first go: the second sees the first already gone', () => {
       const roster = rosterOf([owner(2), owner(3)])
 
-      roster.removeOwner(2)
+      roster.removeOwner(2, AT)
 
-      expect(() => roster.removeOwner(3)).toThrow(new AppError('LAST_OWNER'))
+      expect(() => roster.removeOwner(3, AT)).toThrow(new AppError('LAST_OWNER'))
       expect(roster.members).toEqual([owner(3)])
     })
   })
@@ -200,7 +202,7 @@ describe('GroupRoster', () => {
     it('let an Owner step down while another Owner stays', () => {
       const roster = rosterOf([owner(2), owner(3), owner(5)])
 
-      roster.leave(2)
+      roster.leave(2, AT)
       expect(roster.demoteSelf(3, STAMP)).toEqual(viewer(3))
 
       expect(roster.members).toEqual([viewer(3), owner(5)])
@@ -209,15 +211,15 @@ describe('GroupRoster', () => {
     it('refuse a Viewer with FORBIDDEN and someone not in the Group with NOT_FOUND', () => {
       const roster = rosterOf([owner(2), owner(3), viewer(4)])
 
-      expect(() => roster.leave(4)).toThrow(new AppError('FORBIDDEN'))
+      expect(() => roster.leave(4, AT)).toThrow(new AppError('FORBIDDEN'))
       expect(() => roster.demoteSelf(4, STAMP)).toThrow(new AppError('FORBIDDEN'))
-      expect(() => roster.leave(99)).toThrow(new AppError('NOT_FOUND'))
+      expect(() => roster.leave(99, AT)).toThrow(new AppError('NOT_FOUND'))
     })
 
     it('refuse the last Owner with LAST_OWNER', () => {
       const roster = rosterOf([owner(2), viewer(4)])
 
-      expect(() => roster.leave(2)).toThrow(new AppError('LAST_OWNER'))
+      expect(() => roster.leave(2, AT)).toThrow(new AppError('LAST_OWNER'))
       expect(() => roster.demoteSelf(2, STAMP)).toThrow(new AppError('LAST_OWNER'))
     })
   })

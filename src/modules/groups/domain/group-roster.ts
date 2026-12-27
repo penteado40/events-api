@@ -77,12 +77,12 @@ export class GroupRoster extends AggregateRoot {
   }
 
   /**
-   * Takes an Owner out of the Group, unless they are the last one (LAST_OWNER).
-   * No Stamp: the tie is deleted, so no row is left to carry the Author.
+   * Takes an Owner out of the Group, unless they are the last one (LAST_OWNER),
+   * and records GroupMemberRemoved. No Stamp: the tie is deleted, so no row is
+   * left to carry the Author.
    */
-  removeOwner(userId: number): void {
-    this.ownerToLose(userId)
-    this.dropMember(userId)
+  removeOwner(userId: number, at: Date): void {
+    this.dropMember(this.ownerToLose(userId), at)
   }
 
   /**
@@ -90,9 +90,9 @@ export class GroupRoster extends AggregateRoot {
    * a stranger is NOT_FOUND (an Owner leaves by the Owner routes, ADR-0017).
    */
   removeViewer(userId: number, at: Date): void {
-    if (this.find(userId)?.role !== 'VIEWER') throw new AppError('NOT_FOUND')
-    this.dropMember(userId)
-    this.record(groupMemberRemoved(this.props.groupId, userId, at))
+    const member = this.find(userId)
+    if (member?.role !== 'VIEWER') throw new AppError('NOT_FOUND')
+    this.dropMember(member, at)
   }
 
   /** Makes an Owner a Viewer, unless they are the last Owner (LAST_OWNER). */
@@ -102,9 +102,9 @@ export class GroupRoster extends AggregateRoot {
   }
 
   /** An Owner leaves the Group on their own: a Viewer does not (FORBIDDEN), nor the last Owner. */
-  leave(userId: number): void {
+  leave(userId: number, at: Date): void {
     this.assertSelfOwner(userId)
-    this.removeOwner(userId)
+    this.removeOwner(userId, at)
   }
 
   /** An Owner makes themselves a Viewer: a Viewer gets FORBIDDEN, the last Owner LAST_OWNER. */
@@ -151,9 +151,11 @@ export class GroupRoster extends AggregateRoot {
     return { ...member }
   }
 
-  private dropMember(userId: number): void {
+  /** Every way out of the Group ends here, so none leaves without GroupMemberRemoved. */
+  private dropMember({ userId, role }: GroupMember, at: Date): void {
     this.props.members = this.props.members.filter((m) => m.userId !== userId)
     this.removed.push(userId)
+    this.record(groupMemberRemoved(this.props.groupId, userId, role, at))
   }
 
   private find(userId: number): GroupMember | undefined {

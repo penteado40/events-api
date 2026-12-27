@@ -496,4 +496,104 @@ describe('Participants', () => {
       expect(res.body.data).toMatchObject({ isSuperAdmin: true, memberships: [] })
     })
   })
+
+  describe('when someone is out of the Group', () => {
+    const FUTURE = { startDate: '2099-11-13', endDate: '2099-11-16' }
+
+    /** A published Event, over or not, with everyone of the Group in it and an item chosen only for one. */
+    async function eventWithItemFor(userId: number, period = FUTURE) {
+      const event = await createEvent({ groupId, state: 'PUBLISHED', ...period })
+      for (const person of [ana, bia, caio, duda]) {
+        await createParticipant({ eventId: event.id, userId: person.id })
+      }
+      const item = `/api/v1/events/${event.id}/items`
+      const asAna = { type: 'bearer' } as const
+      const created = await t.http().post(item).auth(ana.token, asAna).send({ name: 'Van' })
+      const itemId: number = created.body.data.id
+      await t.http().post(`${item}/${itemId}/publish`).auth(ana.token, asAna).expect(200)
+      await t
+        .http()
+        .patch(`${item}/${itemId}`)
+        .auth(ana.token, asAna)
+        .send({ audience: { kind: 'SELECTED', userIds: [userId] } })
+        .expect(200)
+      return { eventId: event.id, itemId }
+    }
+    const participantsOf = async (eventId: number) =>
+      (await testPrisma().participant.findMany({ where: { eventId }, orderBy: { id: 'asc' } })).map(
+        (p) => p.userId,
+      )
+    const generalInfoFor = async (eventId: number, token: string) =>
+      (await t.http().get(`/api/v1/events/${eventId}/schedule`).auth(token, { type: 'bearer' }))
+        .body.data.generalInfo
+
+    const exits = [
+      {
+        how: 'a Viewer taken out by an Owner',
+        who: () => bia,
+        leave: () =>
+          t
+            .http()
+            .delete(`/api/v1/groups/${groupId}/viewers/${bia.id}`)
+            .auth(ana.token, { type: 'bearer' }),
+      },
+      {
+        how: 'an Owner taken out by the Super admin',
+        who: () => caio,
+        leave: () =>
+          t
+            .http()
+            .delete(`/api/v1/groups/${groupId}/owners/${caio.id}`)
+            .auth(adminToken, { type: 'bearer' }),
+      },
+      {
+        how: 'an Owner who leaves',
+        who: () => caio,
+        leave: () =>
+          t.http().post(`/api/v1/groups/${groupId}/leave`).auth(caio.token, { type: 'bearer' }),
+      },
+    ]
+
+    it.each(exits)(
+      'takes $how off the Events not over yet, leaving the item for the production alone',
+      async ({ who, leave }) => {
+        const { eventId, itemId } = await eventWithItemFor(who().id)
+        const over = await eventWithItemFor(who().id, {
+          startDate: '2020-01-01',
+          endDate: '2020-01-02',
+        })
+        await testPrisma().change.deleteMany()
+
+        const res = await leave()
+        await t.settle()
+
+        expect(res.status).toBe(204)
+        const rest = [ana, bia, caio, duda].map((p) => p.id).filter((id) => id !== who().id)
+        expect(await participantsOf(eventId)).toEqual(rest)
+        expect(await participantsOf(over.eventId)).toContain(who().id)
+        expect(await generalInfoFor(eventId, duda.token)).toEqual([])
+        expect(await generalInfoFor(eventId, ana.token)).toEqual([
+          expect.objectContaining({ id: itemId, audience: { kind: 'SELECTED', userIds: [] } }),
+        ])
+        const changes = await testPrisma().change.findMany({ orderBy: { id: 'asc' } })
+        expect(changes).toEqual([
+          expect.objectContaining({
+            eventId,
+            attribute: 'participant',
+            productionOnly: true,
+            createdById: null,
+          }),
+          expect.objectContaining({
+            eventId,
+            eventItemId: itemId,
+            attribute: 'audience',
+            before: { kind: 'SELECTED', userIds: [who().id] },
+            after: { kind: 'SELECTED', userIds: [] },
+            productionOnly: true,
+            createdById: null,
+          }),
+        ])
+      },
+    )
+  })
 })

@@ -69,7 +69,7 @@ describe('Serialized writes on Group members (ADR-0014)', () => {
       const roster = await rosters.lockByGroup(groupId)
       locked()
       await released
-      roster!.removeOwner(ana.id)
+      roster!.removeOwner(ana.id, new Date())
       await rosters.save(roster!)
     })
     await hasLock
@@ -100,7 +100,7 @@ describe('Serialized writes on Group members (ADR-0014)', () => {
     await expect(
       unitOfWork.run(async () => {
         const roster = await rosters.lockByGroup(groupId)
-        roster!.removeOwner(ana.id)
+        roster!.removeOwner(ana.id, new Date())
         await rosters.save(roster!)
         throw new Error('fails after the write')
       }),

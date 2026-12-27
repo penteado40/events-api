@@ -1067,6 +1067,7 @@ describe('Groups', () => {
           type: 'GroupMemberRemoved',
           groupId: group.id,
           userId: viewerUser.id,
+          role: 'VIEWER',
           occurredAt: expect.any(Date),
         },
       ])

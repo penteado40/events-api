@@ -126,7 +126,7 @@ describe('RemoveParticipantUseCase', () => {
 
     expect(items.ofEvent(eventId).map((i) => i.audience.toValues())).toEqual([
       { kind: 'SELECTED', userIds: [DUDA] },
-      { kind: 'ALL' },
+      { kind: 'SELECTED', userIds: [] },
       { kind: 'ALL' },
     ])
     expect(all!.audience.kind).toBe('ALL')
@@ -198,10 +198,10 @@ describe('RemoveParticipantUseCase', () => {
           eventItemId: onlyBia,
           attribute: 'audience',
           before: { kind: 'SELECTED', userIds: [BIA] },
-          after: { kind: 'ALL' },
+          after: { kind: 'SELECTED', userIds: [] },
           productionOnly: true,
           reachBefore: [ANA.id, BIA],
-          reachAfter: [ANA.id, DUDA],
+          reachAfter: [ANA.id],
           by: ANA.id,
           at: NOW,
         },

@@ -7,18 +7,27 @@ import type { ChangeStep, NewChange } from './change.js'
  * of the Event, is every Group member given (eventReach).
  */
 export function participantJoined(userId: number, reach: readonly number[]): NewChange {
-  return participantChange(null, userId, reach)
+  return participantChange(null, userId, reach, reach)
 }
 
-/** The Change of a User leaving the list of Participants: before the User id, after null. */
-export function participantLeft(userId: number, reach: readonly number[]): NewChange {
-  return participantChange(userId, null, reach)
+/**
+ * The Change of a User leaving the list of Participants: before the User id,
+ * after null. The reach of before and of after differ only when they left the
+ * Group too: they are no longer among its Group members.
+ */
+export function participantLeft(
+  userId: number,
+  reachBefore: readonly number[],
+  reachAfter: readonly number[],
+): NewChange {
+  return participantChange(userId, null, reachBefore, reachAfter)
 }
 
 function participantChange(
   before: number | null,
   after: number | null,
-  reach: readonly number[],
+  reachBefore: readonly number[],
+  reachAfter: readonly number[],
 ): NewChange {
   return {
     eventItemId: null,
@@ -26,8 +35,8 @@ function participantChange(
     before,
     after,
     productionOnly: true,
-    reachBefore: [...reach],
-    reachAfter: [...reach],
+    reachBefore: [...reachBefore],
+    reachAfter: [...reachAfter],
   }
 }
 

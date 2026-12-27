@@ -18,8 +18,8 @@ export interface RemoveViewerInput {
 /**
  * An Owner of the Group, or the Super admin, takes a Viewer out. After the
  * commit, GroupMemberRemoved goes out (best effort, ADR-0010); a Pending user
- * left with no Group member loses their Activation link in its handler. No
- * email is sent. The Roster is read under the Group's lock (ADR-0014). Who
+ * left with no Group member loses their Activation link in its handler, and
+ * events takes who left off the Participants. No email is sent. The Roster is read under the Group's lock (ADR-0014). Who
  * cannot see the Group gets NOT_FOUND; a Viewer gets FORBIDDEN.
  */
 export class RemoveViewerUseCase {

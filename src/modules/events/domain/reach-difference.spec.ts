@@ -318,10 +318,16 @@ describe('reachDifference', () => {
       expect(idsOf(NO_ITEMS, lost).ghosts).toEqual([SHOW])
     })
 
-    it('takes a list of no one, from before it was refused, as "Todos"', () => {
-      const empty = change('audience', ALL, chosen())
+    it('says nothing of a deleted item whose list had lost its last one, but to the production', () => {
+      const earlier = [
+        change('audience', ALL, chosen(BIA)),
+        change('participant', BIA, null, null),
+        change('audience', chosen(BIA), chosen()),
+      ]
+      const removed = [change('item', KEPT, null)]
 
-      expect(idsOf(NO_ITEMS, [change('item', KEPT, null)], VIEWER, [empty]).ghosts).toEqual([SHOW])
+      expect(idsOf(NO_ITEMS, removed, VIEWER, earlier).ghosts).toEqual([])
+      expect(idsOf(NO_ITEMS, removed, OWNER, earlier).ghosts).toEqual([SHOW])
     })
 
     it('takes off the Audience of a deleted item who had left the Participants, back in the Event or not', () => {
@@ -339,10 +345,10 @@ describe('reachDifference', () => {
       expect(idsOf(NO_ITEMS, removed, VIEWER, chosenAgain).ghosts).toEqual([SHOW])
     })
 
-    it('takes a list everyone on left as "Todos"', () => {
+    it('keeps a list everyone on left as a list of no one, never "Todos"', () => {
       const earlier = [change('audience', ALL, chosen(BIA)), change('participant', BIA, null, null)]
 
-      expect(idsOf(NO_ITEMS, [change('item', KEPT, null)], VIEWER, earlier).ghosts).toEqual([SHOW])
+      expect(idsOf(NO_ITEMS, [change('item', KEPT, null)], VIEWER, earlier).ghosts).toEqual([])
     })
 
     it('says nothing of an item only cancelled: it still reaches them', () => {

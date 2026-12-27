@@ -39,6 +39,10 @@ import {
 } from './dto/group.dto.js'
 import { GroupPresenter } from './group.presenter.js'
 
+/** What leaving the Group, any way, does to the Events (GroupMemberRemoved). */
+const LEAVES_THE_EVENTS =
+  'Logo depois da resposta, por melhor esforço, a pessoa deixa de ser Participant dos Events do Group que ainda não acabaram, mesmo Cancelled, e sai dos Audiences escolhidos deles, com Changes sem Author que só a produção vê; se era a última escolhida, a lista fica vazia, nunca "Todos". Nos Finished events ela continua.'
+
 @ApiTags('groups')
 @Controller('groups')
 export class GroupsController {
@@ -170,8 +174,7 @@ export class GroupsController {
   @HttpCode(204)
   @ApiOperation({
     summary: 'Tirar um Owner do Group',
-    description:
-      'Só o Super admin (ADR-0017). Quem sai do Group sai de todos os Teams dele. Nunca o último Owner (409 LAST_OWNER): defina outro antes. Se o User do caminho não é Owner do Group, 404. Quanto a quem chama: quem não é Group member do Group recebe 404; um Group member, 403.',
+    description: `Só o Super admin (ADR-0017). Quem sai do Group sai de todos os Teams dele. ${LEAVES_THE_EVENTS} Um Pending user que fica sem nenhum outro vínculo tem o Activation link revogado. Nunca o último Owner (409 LAST_OWNER): defina outro antes. Se o User do caminho não é Owner do Group, 404. Quanto a quem chama: quem não é Group member do Group recebe 404; um Group member, 403.`,
   })
   @ApiNoContentResponse()
   @ApiErrors('FORBIDDEN', 'NOT_FOUND', 'LAST_OWNER')
@@ -223,8 +226,7 @@ export class GroupsController {
   @HttpCode(204)
   @ApiOperation({
     summary: 'Sair do Group (Owner)',
-    description:
-      'Um Owner sai do Group, e de todos os Teams dele, menos o último (409 LAST_OWNER). Viewers não saem por conta própria e o Super admin não é Group member (403). Quem não é Group member do Group recebe 404.',
+    description: `Um Owner sai do Group, e de todos os Teams dele, menos o último (409 LAST_OWNER). ${LEAVES_THE_EVENTS} Viewers não saem por conta própria e o Super admin não é Group member (403). Quem não é Group member do Group recebe 404.`,
   })
   @ApiNoContentResponse()
   @ApiErrors('FORBIDDEN', 'NOT_FOUND', 'LAST_OWNER')
@@ -307,8 +309,7 @@ export class GroupsController {
   @HttpCode(204)
   @ApiOperation({
     summary: 'Tirar um Viewer do Group',
-    description:
-      'O Super admin ou um Owner do Group. O vínculo some, a pessoa sai de todos os Teams do Group na mesma transação e o Group publica o domain event GroupMemberRemoved depois do commit, por melhor esforço. Nenhum email é enviado. Um Pending user que fica sem nenhum outro vínculo tem o Activation link revogado. Se o User do caminho não é Viewer do Group, 404 (um Owner sai pelas rotas de Owner). Quem não é Group member do Group recebe 404; um Viewer, 403: Viewer não sai por conta própria.',
+    description: `O Super admin ou um Owner do Group. O vínculo some, a pessoa sai de todos os Teams do Group na mesma transação e o Group publica o domain event GroupMemberRemoved depois do commit. ${LEAVES_THE_EVENTS} Nenhum email é enviado. Um Pending user que fica sem nenhum outro vínculo tem o Activation link revogado. Se o User do caminho não é Viewer do Group, 404 (um Owner sai pelas rotas de Owner). Quem não é Group member do Group recebe 404; um Viewer, 403: Viewer não sai por conta própria.`,
   })
   @ApiNoContentResponse()
   @ApiErrors('FORBIDDEN', 'NOT_FOUND')

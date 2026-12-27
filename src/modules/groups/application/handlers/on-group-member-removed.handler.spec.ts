@@ -20,7 +20,7 @@ describe('OnGroupMemberRemovedHandler', () => {
   it('revokes the Activation link of a user left with no Group member', async () => {
     const lia = accounts.existing({ email: 'lia@x.com', name: 'Lia', isPending: true })
 
-    await handler.handle(groupMemberRemoved(1, lia.id, NOW))
+    await handler.handle(groupMemberRemoved(1, lia.id, 'VIEWER', NOW))
 
     expect(accounts.dropped()).toEqual([lia.id])
   })
@@ -29,7 +29,7 @@ describe('OnGroupMemberRemovedHandler', () => {
     const lia = accounts.existing({ email: 'lia@x.com', name: 'Lia', isPending: true })
     members.add({ groupId: 2, userId: lia.id, role: 'VIEWER' })
 
-    await handler.handle(groupMemberRemoved(1, lia.id, NOW))
+    await handler.handle(groupMemberRemoved(1, lia.id, 'VIEWER', NOW))
 
     expect(accounts.dropped()).toEqual([])
   })
@@ -38,7 +38,7 @@ describe('OnGroupMemberRemovedHandler', () => {
     const lia = accounts.existing({ email: 'lia@x.com', name: 'Lia', isPending: true })
     members.add({ groupId: 2, userId: lia.id, role: 'OWNER' })
 
-    await handler.handle(groupMemberRemoved(1, lia.id, NOW))
+    await handler.handle(groupMemberRemoved(1, lia.id, 'VIEWER', NOW))
 
     expect(accounts.dropped()).toEqual([])
   })
@@ -47,6 +47,8 @@ describe('OnGroupMemberRemovedHandler', () => {
     const lia = accounts.existing({ email: 'lia@x.com', name: 'Lia', isPending: true })
     accounts.failNextDrop()
 
-    await expect(handler.handle(groupMemberRemoved(1, lia.id, NOW))).rejects.toThrow('drop failed')
+    await expect(handler.handle(groupMemberRemoved(1, lia.id, 'VIEWER', NOW))).rejects.toThrow(
+      'drop failed',
+    )
   })
 })

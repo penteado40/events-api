@@ -49,7 +49,7 @@ describe('RemoveViewerUseCase', () => {
     expect(members.all()).toEqual([{ groupId: 1, userId: ANA.id, role: 'OWNER' }])
     expect(rosters.locks()).toEqual([1])
     expect(events.published()).toEqual([
-      { type: 'GroupMemberRemoved', groupId: 1, userId: joao.id, occurredAt: NOW },
+      { type: 'GroupMemberRemoved', groupId: 1, userId: joao.id, role: 'VIEWER', occurredAt: NOW },
     ])
   })
 

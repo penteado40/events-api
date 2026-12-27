@@ -1,9 +1,11 @@
-import { Module } from '@nestjs/common'
+import { Module, type OnModuleInit } from '@nestjs/common'
 import { Clock } from '../../shared/application/clock.js'
 import { UnitOfWork } from '../../shared/application/unit-of-work.js'
-import { GroupLookup, GroupsQueriesModule } from '../groups/index.js'
+import { InProcessEventPublisher } from '../../shared/infrastructure/in-process-event-publisher.js'
+import { GroupLookup, type GroupMemberRemoved, GroupsQueriesModule } from '../groups/index.js'
 import { IdentityQueriesModule, UserLookup } from '../identity/index.js'
 import { EventItemWriteDeps } from './application/event-item-write-deps.js'
+import { OnGroupMemberRemovedHandler } from './application/handlers/on-group-member-removed.handler.js'
 import { ParticipantWriteDeps } from './application/participant-list-change.js'
 import { EventScheduleReader } from './application/ports/event-schedule-reader.js'
 import { GroupDirectory } from './application/ports/group-directory.js'
@@ -153,6 +155,11 @@ import { FieldsController } from './presentation/fields.controller.js'
     {
       provide: RemoveParticipantUseCase,
       useFactory: (deps: ParticipantWriteDeps) => new RemoveParticipantUseCase(deps),
+      inject: [ParticipantWriteDeps],
+    },
+    {
+      provide: OnGroupMemberRemovedHandler,
+      useFactory: (deps: ParticipantWriteDeps) => new OnGroupMemberRemovedHandler(deps),
       inject: [ParticipantWriteDeps],
     },
     {
@@ -341,4 +348,15 @@ import { FieldsController } from './presentation/fields.controller.js'
     },
   ],
 })
-export class EventsModule {}
+export class EventsModule implements OnModuleInit {
+  constructor(
+    private readonly publisher: InProcessEventPublisher,
+    private readonly onMemberRemoved: OnGroupMemberRemovedHandler,
+  ) {}
+
+  onModuleInit(): void {
+    this.publisher.on<GroupMemberRemoved>('GroupMemberRemoved', (event) =>
+      this.onMemberRemoved.handle(event),
+    )
+  }
+}

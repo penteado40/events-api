@@ -405,19 +405,50 @@ describe('Event items and the schedule', () => {
       expect(await itemsSeenBy(viewerToken)).toEqual([itemId])
     })
 
-    it('puts the Audience back at "Todos" when the last one chosen leaves the Participants', async () => {
-      await patch({ audience: { kind: 'SELECTED', userIds: [otherViewerId] } })
+    describe('once the last one chosen left the Participants', () => {
+      const EMPTY = { kind: 'SELECTED', userIds: [] }
 
-      const removed = await t
-        .http()
-        .delete(`/api/v1/events/${eventId}/participants/${otherViewerId}`)
-        .auth(ownerToken, { type: 'bearer' })
+      beforeEach(async () => {
+        await patch({ audience: { kind: 'SELECTED', userIds: [otherViewerId] } })
+        const removed = await t
+          .http()
+          .delete(`/api/v1/events/${eventId}/participants/${otherViewerId}`)
+          .auth(ownerToken, { type: 'bearer' })
+        expect(removed.status).toBe(204)
+      })
 
-      expect(removed.status).toBe(204)
-      const row = await testPrisma().eventItem.findUniqueOrThrow({ where: { id: itemId } })
-      expect(row.audienceKind).toBe('ALL')
-      expect(await testPrisma().eventItemAudienceMember.count()).toBe(0)
-      expect(await itemsSeenBy(viewerToken)).toEqual([itemId])
+      it('reaches no Viewer, never going back to "Todos"', async () => {
+        expect(await itemsSeenBy(viewerToken)).toEqual([])
+        expect(await itemsSeenBy(otherViewerToken)).toEqual([])
+      })
+
+      it('gives the Owner and the Super admin the item, with a list of no one', async () => {
+        for (const token of [ownerToken, adminToken]) {
+          const res = await t.http().get(scheduleUrl()).auth(token, { type: 'bearer' })
+          expect(res.body.data.timeline[0].items).toEqual([
+            expect.objectContaining({ id: itemId, audience: EMPTY }),
+          ])
+        }
+      })
+
+      it('keeps the list of no one through an edit of anything else, still refusing to choose it', async () => {
+        const renamed = await patch({ name: 'Van 2' })
+        expect(renamed.status).toBe(200)
+        expect(renamed.body.data.audience).toEqual(EMPTY)
+
+        expect((await patch({ audience: EMPTY })).status).toBe(400)
+      })
+
+      it('reaches the people the Owner chooses again', async () => {
+        const chosen = await patch({ audience: { kind: 'SELECTED', userIds: [viewerId] } })
+        expect(chosen.status).toBe(200)
+        expect(await itemsSeenBy(viewerToken)).toEqual([itemId])
+      })
+
+      it('reaches the Participants when the Owner puts it back at "Todos"', async () => {
+        expect((await patch({ audience: { kind: 'ALL' } })).status).toBe(200)
+        expect(await itemsSeenBy(viewerToken)).toEqual([itemId])
+      })
     })
 
     it('records a Change of the Audience on each item that loses who leaves, stamping the item', async () => {
@@ -467,10 +498,10 @@ describe('Event items and the schedule', () => {
         expect.objectContaining({
           eventItemId: secondId,
           before: { kind: 'SELECTED', userIds: [otherViewerId] },
-          after: { kind: 'ALL' },
+          after: { kind: 'SELECTED', userIds: [] },
           productionOnly: true,
           reachBefore: [ownerId, otherViewerId],
-          reachAfter: [ownerId, viewerId],
+          reachAfter: [ownerId],
           createdById: ownerId,
         }),
       ])

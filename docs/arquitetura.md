@@ -297,7 +297,7 @@ CancelEventItemUseCase.execute()
 Regras:
 - **Publicar só depois de salvar.** Publicar antes arrisca avisar de uma mudança que não foi gravada.
 - **Handler que falha nunca derruba a ação.** O publisher captura e loga o erro; o cancelamento já respondeu `200`.
-- **Melhor esforço, em processo.** Se a função cair entre o commit e o handler, o evento se perde. Não há fila nem outbox. Por isso, nada que não possa se perder (como uma Change do Change log) depende de um handler (emenda do ADR-0010).
+- **Melhor esforço, em processo.** Se a função cair entre o commit e o handler, o evento se perde. Não há fila nem outbox. Por isso, nada que não possa se perder (como uma Change do Change log) depende de um handler. A exceção é a Change que nasce junto com a mudança que ela registra, as duas na transação do próprio handler: a saída do Group nos Participants (emendas do ADR-0010).
 - **Nome no passado, dados mínimos.** O evento carrega ids e o essencial (`{ eventId, eventItemId, occurredAt }`); o handler busca o resto se precisar.
 - **Evento é para fato com efeito em outro contexto.** Não use evento para chamar código do próprio módulo, nem para pedir uma resposta.
 

@@ -22,17 +22,25 @@ export class OnGroupMemberRemovedHandler {
 
   async handle(removed: GroupMemberRemoved): Promise<void> {
     const goesTo = await this.deps.participants.findByUser(removed.userId)
-    const failures: unknown[] = []
+    const failures: { eventId: number; error: unknown }[] = []
     for (const { groupId, eventId } of goesTo) {
       if (groupId !== removed.groupId) continue
       try {
         await this.leave(eventId, removed)
       } catch (error) {
-        failures.push(error)
+        failures.push({ eventId, error })
       }
     }
     if (failures.length > 0) {
-      throw new AggregateError(failures, 'Some Events kept who left the Group as a Participant')
+      // The publisher logs only the message, and with no reconciliation it is the one lead there is.
+      const causes = failures.map(
+        ({ eventId, error }) =>
+          `Event ${eventId}: ${error instanceof Error ? error.message : String(error)}`,
+      )
+      throw new AggregateError(
+        failures.map(({ error }) => error),
+        `User ${removed.userId} left Group ${removed.groupId} but may still be a Participant of ${causes.join('; ')}`,
+      )
     }
   }
 
@@ -42,6 +50,8 @@ export class OnGroupMemberRemovedHandler {
   ): Promise<void> {
     const { directory, events, participants, changeLog, unitOfWork, clock } = this.deps
     const stamp = { by: null, at: clock.now() }
+    // Most Events of who leaves are over: they take no lock. Checked again under it.
+    if ((await events.findById(eventId))?.isFinished(stamp.at)) return
     await unitOfWork.run(async () => {
       const members = await directory.lockMembers(groupId)
       if (members.some((member) => member.userId === userId)) return

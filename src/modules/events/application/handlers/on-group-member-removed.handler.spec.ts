@@ -97,6 +97,7 @@ describe('OnGroupMemberRemovedHandler (events)', () => {
 
   it('takes them off the ongoing and future Events of the Group, not the Finished ones nor those of another Group', async () => {
     const finished = await eventOn('2026-11-01', '2026-11-13')
+    const locked = vi.spyOn(events, 'lockById')
     const ongoing = await eventOn('2026-11-13', '2026-11-14')
     const future = await eventOn('2026-12-01', '2026-12-02')
     const elsewhere = await eventOn('2026-12-01', '2026-12-02', 2)
@@ -107,6 +108,7 @@ describe('OnGroupMemberRemovedHandler (events)', () => {
     expect(await participants.findByEvent(ongoing.id)).toEqual([ANA.id, DUDA])
     expect(await participants.findByEvent(future.id)).toEqual([ANA.id, DUDA])
     expect(await participants.findByEvent(elsewhere.id)).toEqual([ANA.id, BIA, DUDA])
+    expect(locked.mock.calls).toEqual([[ongoing.id], [future.id]])
   })
 
   it('leaves a list of no one where they were the last one chosen, with the Changes only the production sees and no Author', async () => {
@@ -118,7 +120,6 @@ describe('OnGroupMemberRemovedHandler (events)', () => {
     const item = await items.findInEvent(event.id, itemId)
     expect(item!.audience.toValues()).toEqual({ kind: 'SELECTED', userIds: [] })
     expect([item!.updatedById, item!.updatedAt]).toEqual([null, NOW])
-    const everyone = [ANA.id, DUDA, BIA]
     expect(changes.ofEvent(event.id)).toEqual([
       expect.objectContaining({
         eventItemId: null,
@@ -126,8 +127,8 @@ describe('OnGroupMemberRemovedHandler (events)', () => {
         before: BIA,
         after: null,
         productionOnly: true,
-        reachBefore: everyone,
-        reachAfter: everyone,
+        reachBefore: [ANA.id, DUDA, BIA],
+        reachAfter: [ANA.id, DUDA],
         by: null,
         at: NOW,
       }),
@@ -174,6 +175,7 @@ describe('OnGroupMemberRemovedHandler (events)', () => {
     vi.spyOn(events, 'lockById').mockRejectedValueOnce(new Error('lock timeout'))
 
     await expect(handler.handle(biaLeft())).rejects.toMatchObject({
+      message: `User ${BIA} left Group 1 but may still be a Participant of Event ${failing.id}: lock timeout`,
       errors: [new Error('lock timeout')],
     })
 

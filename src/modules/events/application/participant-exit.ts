@@ -46,7 +46,7 @@ export async function takeOffParticipants(
   await deps.participants.remove(event.id, userId)
   const after = await itemReachContext(event, membersAfter, deps.participants)
   return [
-    participantLeft(userId, eventReach(membersBefore)),
+    participantLeft(userId, eventReach(membersBefore), eventReach(membersAfter)),
     ...(await leaveAudiences(deps, event.id, userId, { before, after }, stamp)),
   ]
 }

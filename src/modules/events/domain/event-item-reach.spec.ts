@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { EventItemAudienceValues } from './event-item-audience.vo.js'
 import type { EventItemSnapshot, EventItemState } from './event-item.entity.js'
-import { eventItemReach, eventItemReaches, type ReachEvent } from './event-item-reach.js'
+import {
+  eventItemReach,
+  eventItemReaches,
+  peopleAsSeenBy,
+  type ReachEvent,
+} from './event-item-reach.js'
 
 function item(
   state: EventItemState,
@@ -183,5 +188,26 @@ describe('eventItemReach', () => {
     expect(
       eventItemReach(null, { event: PUBLISHED, members, participants: [10, 11, 12] }, [12]),
     ).toEqual([])
+  })
+})
+
+describe('peopleAsSeenBy', () => {
+  const people = [
+    { userId: VIEWER_PARTICIPANT.userId, personalNote: 'dirigindo' },
+    { userId: 20, personalNote: 'LOC4X2' },
+    { name: 'Seu Raimundo', personalNote: 'chega às 6h' },
+  ]
+
+  it('gives a Viewer only their own Personal note with PRIVATE, the others as if there were none', () => {
+    expect(peopleAsSeenBy(people, 'PRIVATE', VIEWER_PARTICIPANT)).toEqual([
+      { userId: VIEWER_PARTICIPANT.userId, personalNote: 'dirigindo' },
+      { userId: 20 },
+      { name: 'Seu Raimundo' },
+    ])
+  })
+
+  it('gives everyone every Personal note with ALL, and the production always', () => {
+    expect(peopleAsSeenBy(people, 'ALL', VIEWER_PARTICIPANT)).toEqual(people)
+    expect(peopleAsSeenBy(people, 'PRIVATE', OWNER)).toEqual(people)
   })
 })

@@ -69,6 +69,11 @@ export const ERROR_CATALOG: Record<ErrorCode, CatalogEntry> = {
     status: 409,
     message: 'Só os Participants do Event podem ser escolhidos no Audience.',
   },
+  PERSONAL_NOTES_TOO_LONG: {
+    status: 409,
+    message:
+      'A pessoa e o nome solto têm Personal notes no mesmo Field que, juntas, passam de 500 caracteres: encurte uma delas e vincule de novo.',
+  },
   AUDIENCE_EMPTY: {
     status: 400,
     message: 'Ninguém dos Teams escolhidos vai ao Event: escolha quem vê o item, ou "Todos".',

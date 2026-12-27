@@ -6,6 +6,8 @@ import {
   Field,
   type FieldSnapshot,
   type FieldValue,
+  visibilityOf,
+  withNote,
   isUserEntry,
   type NewFieldProps,
   type PersonEntry,
@@ -17,14 +19,23 @@ export const FIELD_ORDER = [{ position: 'asc' }, { id: 'asc' }] as const
 
 /**
  * What every read of a Field brings along: the people of a people Field,
- * Users and loose names, in their order.
+ * Users and loose names, in their order, each with their Personal note.
  */
 export const WITH_PEOPLE = {
-  people: { select: { userId: true, name: true }, orderBy: { position: 'asc' } },
+  people: {
+    select: { userId: true, name: true, personalNote: true },
+    orderBy: { position: 'asc' },
+  },
 } as const
 
 /** A row of a Field with the people in it. */
-export type FieldRow = PrismaField & { people: { userId: number | null; name: string | null }[] }
+export type FieldRow = PrismaField & { people: PersonRow[] }
+
+interface PersonRow {
+  userId: number | null
+  name: string | null
+  personalNote: string | null
+}
 
 @Injectable()
 export class PrismaFieldRepository extends FieldRepository {
@@ -61,6 +72,7 @@ export class PrismaFieldRepository extends FieldRepository {
         people: {
           create: peopleOf(props.value).map((entry, i) => ({
             ...entryColumns(entry),
+            personalNote: entry.personalNote ?? null,
             position: i + 1,
             ...createdWith(stamp),
           })),
@@ -87,8 +99,8 @@ export class PrismaFieldRepository extends FieldRepository {
     })
     if (field.value.kind !== 'PEOPLE') return
     // The people: who stays (the same User, or the same loose name) keeps
-    // their row, its Author included, unless they move; who comes in, or
-    // moves, is written by the Field's last Author, at its last write. A loose
+    // their row, its Author included, unless they move or their Personal note
+    // changes; who comes in, moves or has another note is written by the Field's last Author, at its last write. A loose
     // name renamed is one name out and another in.
     const people = field.value.people
     const userIds = people.filter(isUserEntry).map((entry) => entry.userId)
@@ -101,9 +113,19 @@ export class PrismaFieldRepository extends FieldRepository {
       },
     })
     for (const [i, entry] of people.entries()) {
+      const personalNote = entry.personalNote ?? null
       await client.eventItemFieldPerson.updateMany({
-        where: { fieldId: field.id, ...entryColumns(entry), position: { not: i + 1 } },
-        data: { position: i + 1, updatedAt: stamp.at, updatedById: stamp.by },
+        where: {
+          fieldId: field.id,
+          ...entryColumns(entry),
+          OR: [
+            { position: { not: i + 1 } },
+            { personalNote: { not: personalNote } },
+            // In SQL a null is never "not equal" to a note.
+            ...(personalNote === null ? [] : [{ personalNote: null }]),
+          ],
+        },
+        data: { position: i + 1, personalNote, updatedAt: stamp.at, updatedById: stamp.by },
       })
     }
     if (people.length > 0) {
@@ -111,6 +133,7 @@ export class PrismaFieldRepository extends FieldRepository {
         data: people.map((entry, i) => ({
           fieldId: field.id,
           ...entryColumns(entry),
+          personalNote: entry.personalNote ?? null,
           position: i + 1,
           ...createdWith(stamp),
         })),
@@ -126,7 +149,9 @@ export class PrismaFieldRepository extends FieldRepository {
 
 /** Each type in its own column or table: a new type adds its own, and the rows there are stay as they are. */
 function valueColumns(value: FieldValue) {
-  return { kind: value.kind, textValue: value.kind === 'TEXT' ? value.text : null }
+  return value.kind === 'TEXT'
+    ? { kind: value.kind, textValue: value.text }
+    : { kind: value.kind, textValue: null, personalNotesVisibility: visibilityOf(value) }
 }
 
 function peopleOf(value: FieldValue): PersonEntry[] {
@@ -152,14 +177,19 @@ export function fieldSnapshotOf(row: FieldRow): FieldSnapshot {
     value:
       row.kind === 'TEXT'
         ? { kind: 'TEXT', text: row.textValue ?? '' }
-        : { kind: 'PEOPLE', people: row.people.map(entryOf) },
+        : {
+            kind: 'PEOPLE',
+            people: row.people.map(entryOf),
+            personalNotesVisibility: row.personalNotesVisibility,
+          },
     position: row.position,
     highlight: row.highlight,
   }
 }
 
-function entryOf(row: { userId: number | null; name: string | null }): PersonEntry {
-  return row.userId !== null ? { userId: row.userId } : { name: row.name ?? '' }
+function entryOf(row: PersonRow): PersonEntry {
+  const who = row.userId !== null ? { userId: row.userId } : { name: row.name ?? '' }
+  return withNote(who, row.personalNote)
 }
 
 function toDomain(row: FieldRow): Field {

@@ -1,6 +1,14 @@
 import { type EventActor, EventAccessPolicy, type GroupMemberRole } from './event-access-policy.js'
 import type { EventItemSnapshot } from './event-item.entity.js'
 import type { CancellableEventState, EventState } from './event.entity.js'
+import {
+  type FieldSnapshot,
+  isUserEntry,
+  type PersonalNotesVisibility,
+  type PersonEntry,
+  visibilityOf,
+  withNote,
+} from './field.entity.js'
 
 /** The Event as the reach rule needs it: its state, and the state before a cancel. */
 export interface ReachEvent {
@@ -96,6 +104,60 @@ export function eventItemReach(
       ),
     )
     .map((m) => m.userId)
+}
+
+/** Who reads the Personal notes of an item that reaches them. */
+export type NotesReader = Pick<EventStanding, 'userId' | 'production'>
+
+/**
+ * The people of a Field as a person the item reaches sees them (CONTEXT.md,
+ * Personal note): the production sees every Personal note; with ALL, so does
+ * everyone else; with PRIVATE, each sees only their own, so the one of a loose
+ * name only the production. A note not seen is taken out as if there were
+ * none: nothing tells that there is one.
+ */
+export function peopleAsSeenBy(
+  people: readonly PersonEntry[],
+  visibility: PersonalNotesVisibility,
+  reader: NotesReader,
+): PersonEntry[] {
+  return people.map((entry) => {
+    const seen =
+      reader.production ||
+      visibility === 'ALL' ||
+      (isUserEntry(entry) && entry.userId === reader.userId)
+    return withNote(entry, seen ? entry.personalNote : null)
+  })
+}
+
+/**
+ * The visibility an old value of a Field is shown with: ALL only when it was
+ * ALL then and is ALL now. A note that was private then was never seen, and
+ * whoever lost the right to see the notes no longer gets the old ones either.
+ */
+export function visibilityOfOld(
+  then: PersonalNotesVisibility,
+  now: PersonalNotesVisibility,
+): PersonalNotesVisibility {
+  return then === 'ALL' && now === 'ALL' ? 'ALL' : 'PRIVATE'
+}
+
+/**
+ * A Field as a person its item reaches sees it: with only the Personal notes
+ * they see. For a Field as it was, now is who sees its notes since
+ * (visibilityOfOld).
+ */
+export function fieldAsSeenBy(
+  field: FieldSnapshot,
+  reader: NotesReader,
+  now?: PersonalNotesVisibility,
+): FieldSnapshot {
+  const { value } = field
+  if (value.kind === 'TEXT') return field
+  const then = visibilityOf(value)
+  const personalNotesVisibility = visibilityOfOld(then, now ?? then)
+  const people = peopleAsSeenBy(value.people, personalNotesVisibility, reader)
+  return { ...field, value: { ...value, people, personalNotesVisibility } }
 }
 
 /** A published Event, or a Cancelled one that had been published. */

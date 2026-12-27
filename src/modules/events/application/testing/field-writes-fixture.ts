@@ -4,7 +4,12 @@ import { EventItemStart } from '../../domain/event-item-start.vo.js'
 import { EventName } from '../../domain/event-name.vo.js'
 import { EventPeriod } from '../../domain/event-period.vo.js'
 import { EventPlace } from '../../domain/event-place.vo.js'
-import { FieldName, type FieldValue } from '../../domain/field.entity.js'
+import {
+  FieldName,
+  type FieldValue,
+  type PersonalNotesVisibility,
+  type PersonEntry,
+} from '../../domain/field.entity.js'
 import { MANAUS_PERIOD } from './events-fixtures.js'
 import { inMemoryEventItemWriteDeps } from './in-memory-event-item-write-deps.js'
 
@@ -66,12 +71,19 @@ export async function arrangeFieldWrites(now: Date) {
     },
     /**
      * A people Field already in the item, written before the spec: User ids,
-     * or loose names.
+     * or loose names, or whole entries, for those with a Personal note.
      */
-    async addPeopleField(name: string, people: (number | string)[]): Promise<number> {
+    async addPeopleField(
+      name: string,
+      people: (number | string | PersonEntry)[],
+      personalNotesVisibility?: PersonalNotesVisibility,
+    ): Promise<number> {
       return addFieldOf(name, {
         kind: 'PEOPLE',
-        people: people.map((p) => (typeof p === 'number' ? { userId: p } : { name: p })),
+        people: people.map((p) =>
+          typeof p === 'number' ? { userId: p } : typeof p === 'string' ? { name: p } : p,
+        ),
+        personalNotesVisibility,
       })
     },
     /** Viewers who are Participants of the Event, by id. */

@@ -352,3 +352,57 @@ describe('eventNetDifference', () => {
     expect(eventNetDifference([without], VIEWER)).toEqual([])
   })
 })
+
+describe('netDifference of the Personal notes', () => {
+  /** Carro 1 with the Viewer, someone else and a loose name, and the notes given to them. */
+  const car = (notes: { own?: string; other?: string; loose?: string }, forAll = false) => ({
+    fieldId: 5,
+    kind: 'PEOPLE',
+    name: 'Carro 1',
+    value: [
+      { userId: VIEWER.userId, ...(notes.own && { personalNote: notes.own }) },
+      { userId: 3, ...(notes.other && { personalNote: notes.other }) },
+      { name: 'Seu Raimundo', ...(notes.loose && { personalNote: notes.loose }) },
+    ],
+    ...(forAll && { personalNotesVisibility: 'ALL' }),
+  })
+  const seenBy = (person: typeof VIEWER, ...steps: NewChange['before'][]) =>
+    netDifference(
+      steps.slice(1).map((after, i) => change('field', steps[i]!, after)),
+      person,
+    ).map(({ before, after }) => [before, after])
+
+  it('tells a Viewer nothing of a private note of someone else or of a loose name, and the Owner all', () => {
+    const steps = [car({ other: 'A', loose: 'B' }), car({ other: 'C' })]
+
+    expect(seenBy(VIEWER, ...steps)).toEqual([])
+    expect(seenBy(OWNER, ...steps)).toEqual([steps])
+  })
+
+  it('tells a Viewer of their own private note, without the others changed with it', () => {
+    expect(seenBy(VIEWER, car({ own: 'A', other: 'B' }), car({ own: 'C', other: 'D' }))).toEqual([
+      [car({ own: 'A' }), car({ own: 'C' })],
+    ])
+  })
+
+  it('tells everyone of a note that was and is for all', () => {
+    expect(seenBy(VIEWER, car({ other: 'A' }, true), car({ other: 'B' }, true))).toEqual([
+      [car({ other: 'A' }), car({ other: 'B' })],
+    ])
+  })
+
+  it('no longer gives an old note to who lost the right to see it, the Field removed after included', () => {
+    const forAll = car({ other: 'A' }, true)
+    const text = { ...car({ other: 'A' }), name: 'Carro 2' }
+
+    expect(seenBy(VIEWER, forAll, car({ other: 'A' }))).toEqual([])
+    expect(seenBy(VIEWER, forAll, text)).toEqual([[car({}), { ...car({}), name: 'Carro 2' }]])
+    expect(seenBy(VIEWER, forAll, car({ other: 'A' }), null)).toEqual([[car({}), null]])
+  })
+
+  it('never strikes a note that was private when it is for all now', () => {
+    expect(seenBy(VIEWER, car({ other: 'A' }), car({ other: 'B' }, true))).toEqual([
+      [car({}), car({ other: 'B' })],
+    ])
+  })
+})

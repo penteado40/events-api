@@ -1,5 +1,5 @@
 import { AppError } from '../../../../shared/domain/app-error.js'
-import { standingOf, eventItemReaches } from '../../domain/event-item-reach.js'
+import { eventItemReaches, fieldAsSeenBy, standingOf } from '../../domain/event-item-reach.js'
 import { type FieldSnapshot, peopleInFields } from '../../domain/field.entity.js'
 import {
   type EventNetChange,
@@ -44,7 +44,9 @@ export interface GetScheduleOutput {
  * The production (an Owner, or the Super admin) sees every item; a Viewer,
  * only the published and Cancelled ones of a published Event they are a
  * Participant of, and so an empty schedule otherwise: where and when are the
- * Event's own. Only the production gets the Audience of each item.
+ * Event's own. Only the production gets the Audience of each item. The reach
+ * rule also says which Personal notes of the people Fields they see
+ * (fieldAsSeenBy), in the marks and in what was removed too.
  *
  * Each item is marked with what changed in it since the Last seen of who
  * reads, by the net difference; with no Last seen, nothing is. One that started
@@ -71,7 +73,9 @@ export class GetScheduleUseCase {
     const items = data.items.filter((item) =>
       eventItemReaches(item, data, standing, peopleInFields(fieldsByItem.get(item.id) ?? [])),
     )
-    const fields = items.flatMap((item) => fieldsByItem.get(item.id) ?? [])
+    const fields = items
+      .flatMap((item) => fieldsByItem.get(item.id) ?? [])
+      .map((field) => fieldAsSeenBy(field, standing))
     const shown = new Set(items.map((item) => item.id))
     const roleSince =
       data.lastSeen && (await this.directory.roleSince(data.groupId, input.actor.id))

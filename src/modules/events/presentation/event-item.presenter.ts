@@ -80,6 +80,12 @@ function removedItemJson(item: RemovedItem): RemovedItemJson {
     when: item.when,
     place: item.place,
     state: item.state,
-    fields: item.fields.map(({ id, kind, name, value }) => ({ id, kind, name, value })),
+    fields: item.fields.map((field) => ({
+      id: field.id,
+      kind: field.kind,
+      name: field.name,
+      value: field.value,
+      ...(field.kind === 'PEOPLE' && { personalNotesVisibility: field.personalNotesVisibility }),
+    })),
   }
 }

@@ -113,9 +113,10 @@ describe('People Fields of an Event item', () => {
       name: 'Carro 1 - EC',
       highlight: false,
       value: [
-        { userId: jacqueId, name: 'Jacque' },
-        { userId: matiasId, name: 'Matias' },
+        { userId: jacqueId, name: 'Jacque', personalNote: null },
+        { userId: matiasId, name: 'Matias', personalNote: null },
       ],
+      personalNotesVisibility: 'PRIVATE',
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     })
@@ -167,7 +168,8 @@ describe('People Fields of an Event item', () => {
         kind: 'PEOPLE',
         name: 'Carro 1 - EC',
         highlight: false,
-        value: [{ userId: matiasId, name: 'Matias' }],
+        value: [{ userId: matiasId, name: 'Matias', personalNote: null }],
+        personalNotesVisibility: 'PRIVATE',
       },
     ])
 
@@ -182,8 +184,8 @@ describe('People Fields of an Event item', () => {
     const res = await editField(car, { people: users(jacqueId, matiasId) })
     expect(res.status).toBe(200)
     expect(res.body.data.value).toEqual([
-      { userId: jacqueId, name: 'Jacque' },
-      { userId: matiasId, name: 'Matias' },
+      { userId: jacqueId, name: 'Jacque', personalNote: null },
+      { userId: matiasId, name: 'Matias', personalNote: null },
     ])
     expect((await editField(car, { people: users(jacqueId) })).status).toBe(200)
 
@@ -248,13 +250,13 @@ describe('People Fields of an Event item', () => {
 
       expect(res.status).toBe(201)
       expect(res.body.data.value).toEqual([
-        { userId: matiasId, name: 'Matias' },
-        { name: 'Seu Raimundo' },
+        { userId: matiasId, name: 'Matias', personalNote: null },
+        { name: 'Seu Raimundo', personalNote: null },
       ])
       const seen = await itemsSeenBy(matiasToken)
       expect(seen[0].fields[0].value).toEqual([
-        { userId: matiasId, name: 'Matias' },
-        { name: 'Seu Raimundo' },
+        { userId: matiasId, name: 'Matias', personalNote: null },
+        { name: 'Seu Raimundo', personalNote: null },
       ])
       const rows = await testPrisma().eventItemFieldPerson.findMany({
         where: { fieldId: res.body.data.id },
@@ -298,8 +300,8 @@ describe('People Fields of an Event item', () => {
         people: [{ name: 'Seu Raimundo' }, { userId: matiasId }],
       })
       expect(renamed.body.data.value).toEqual([
-        { name: 'Seu Raimundo' },
-        { userId: matiasId, name: 'Matias' },
+        { name: 'Seu Raimundo', personalNote: null },
+        { userId: matiasId, name: 'Matias', personalNote: null },
       ])
       expect((await editField(car, { people: users(matiasId) })).status).toBe(200)
 
@@ -360,8 +362,8 @@ describe('People Fields of an Event item', () => {
 
       expect(res.status).toBe(200)
       expect(res.body.data.value).toEqual([
-        { name: 'Raimundo' },
-        { userId: matiasId, name: 'Matias' },
+        { name: 'Raimundo', personalNote: null },
+        { userId: matiasId, name: 'Matias', personalNote: null },
       ])
       const rows = await testPrisma().eventItemFieldPerson.findMany({
         where: { fieldId: car },

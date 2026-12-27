@@ -2,10 +2,15 @@ import type { ChangeStep } from './change.js'
 import { eventStateBefore } from './event-changes.js'
 import type { EventItemAudienceValues } from './event-item-audience.vo.js'
 import type { EventItemSnapshot } from './event-item.entity.js'
-import { eventItemReaches, type EventStanding, type ReachEvent } from './event-item-reach.js'
+import {
+  eventItemReaches,
+  type EventStanding,
+  fieldAsSeenBy,
+  type ReachEvent,
+} from './event-item-reach.js'
 import type { EventPeriodValues } from './event-period.vo.js'
-import type { KeptField } from './field-changes.js'
-import { type FieldSnapshot, peopleInFields } from './field.entity.js'
+import { type KeptField, visibilityAfter } from './field-changes.js'
+import { type FieldSnapshot, peopleInFields, visibilityOf } from './field.entity.js'
 import type { NetDifferencePerson } from './net-difference.js'
 import { firstParticipantChange } from './participant-changes.js'
 
@@ -35,7 +40,8 @@ export interface ReachDifference {
   /**
    * The Event items that reached the person at the Last seen and no longer do,
    * deleted ones included, with their Fields, all as they stood at the Last
-   * seen, and the default zone the Event had. The position of a deleted item,
+   * seen, and the default zone the Event had. The Personal notes are only the
+   * ones the person saw then and may still see (visibilityOfOld). The position of a deleted item,
    * and whatever is in Highlight, are not known, and say nothing here.
    */
   stopped: { timezone: string; items: EventItemSnapshot[]; fields: FieldSnapshot[] }
@@ -73,6 +79,7 @@ export function reachDifference(
   const earlierByItem = byItem(earlier)
   const audienceThen = (id: number) => audienceFrom(id, earlier)
   const fieldsNow = byItem(now.fields)
+  const visibilityNow = visibilityAfter(since)
   const itemsNow = new Map(now.items.map((item) => [item.id, item]))
   for (const id of new Set([...itemsNow.keys(), ...sinceByItem.keys()])) {
     const itemNow = itemsNow.get(id)
@@ -91,7 +98,9 @@ export function reachDifference(
     if (reaches && !reached) started.add(id)
     if (reached && !reaches) {
       stopped.items.push(then.item)
-      stopped.fields.push(...then.fields)
+      stopped.fields.push(
+        ...then.fields.map((field) => fieldAsSeenBy(field, person, visibilityNow.get(field.id))),
+      )
     }
   }
   return { started, stopped }
@@ -207,7 +216,11 @@ function fieldOf(eventItemId: number, kept: KeptField): Omit<FieldSnapshot, 'pos
     value:
       kept.kind === 'TEXT'
         ? { kind: 'TEXT', text: kept.value }
-        : { kind: 'PEOPLE', people: kept.value },
+        : {
+            kind: 'PEOPLE',
+            people: kept.value,
+            personalNotesVisibility: visibilityOf(kept),
+          },
     highlight: false,
   }
 }

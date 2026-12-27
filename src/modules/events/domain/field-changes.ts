@@ -1,7 +1,13 @@
 import { AppError } from '../../../shared/domain/app-error.js'
-import type { ChangeValue, NewChange } from './change.js'
+import type { ChangeStep, ChangeValue, NewChange } from './change.js'
 import type { EventItemSnapshot } from './event-item.entity.js'
-import { eventItemReach, type ItemReachContext } from './event-item-reach.js'
+import {
+  eventItemReach,
+  type ItemReachContext,
+  type NotesReader,
+  peopleAsSeenBy,
+  visibilityOfOld,
+} from './event-item-reach.js'
 import {
   byOrderOfTheProduction,
   dealPositions,
@@ -12,14 +18,57 @@ import {
   type FieldKind,
   type FieldSnapshot,
   peopleInFields,
+  type PersonalNotesVisibility,
   type PersonEntry,
+  visibilityOf,
 } from './field.entity.js'
 
 /** A Field as its Change keeps it (fieldChanges), the Highlight of a creation aside. */
 export type KeptField = { fieldId: number; name: string } & (
   | { kind: Extract<FieldKind, 'TEXT'>; value: string }
-  | { kind: Extract<FieldKind, 'PEOPLE'>; value: PersonEntry[] }
+  | {
+      kind: Extract<FieldKind, 'PEOPLE'>
+      value: PersonEntry[]
+      /** Kept only when ALL; absent, as in every Change before there were Personal notes, is PRIVATE. */
+      personalNotesVisibility?: PersonalNotesVisibility
+    }
 )
+
+/**
+ * Who sees the Personal notes of each Field after these Changes, by its id:
+ * for one removed, who did when it was. A Field with no Change among them is
+ * not here.
+ */
+export function visibilityAfter(
+  changes: readonly Pick<ChangeStep, 'attribute' | 'before' | 'after'>[],
+): Map<number, PersonalNotesVisibility> {
+  const visibility = new Map<number, PersonalNotesVisibility>()
+  for (const { attribute, before, after } of changes) {
+    if (attribute !== 'field') continue
+    const kept = (after ?? before) as unknown as KeptField
+    visibility.set(kept.fieldId, visibilityOf(kept as { personalNotesVisibility?: unknown }))
+  }
+  return visibility
+}
+
+/**
+ * The value of a `field` Change as a person sees it: with only the Personal
+ * notes they see, and with no word of who sees them. A `field` Change keeps
+ * every note, so its value never goes out but through here, or through
+ * fieldAsSeenBy when a Field is put together again from it (reachDifference).
+ */
+export function keptFieldAsSeenBy(
+  value: ChangeValue,
+  reader: NotesReader,
+  /** Who sees the notes of the Field now, or did when it was removed (visibilityAfter). */
+  now: PersonalNotesVisibility,
+): ChangeValue {
+  const kept = value as KeptField | null
+  if (kept?.kind !== 'PEOPLE') return value
+  const { personalNotesVisibility, ...rest } = kept
+  const visibility = visibilityOfOld(visibilityOf({ personalNotesVisibility }), now)
+  return { ...rest, value: peopleAsSeenBy(kept.value, visibility, reader) }
+}
 
 /**
  * The Change of a Field, a Change of its Event item (CONTEXT.md, Change):
@@ -30,7 +79,10 @@ export type KeptField = { fieldId: number; name: string } & (
  * one Change each (an edit that changes nothing is no write: Field.edit).
  * The value of a people Field is its entries in order, `{ userId }` or a loose
  * `{ name }`, so putting, renaming and taking out a loose name are Changes too,
- * that move no reach: a loose name reaches no one. The people the item
+ * that move no reach: a loose name reaches no one. An entry has its Personal
+ * note, and the value who sees the notes when it is ALL, so writing a note or
+ * changing who sees them is this same Change: whoever shows it to a person
+ * takes out the notes they do not see (keptFieldAsSeenBy). The people the item
  * reaches see it: its reach before is the item's with its Fields as they
  * stood, and after, with this Field as it is now, so putting someone in a
  * people Field, or taking them out, moves the reach (CONTEXT.md, Audience).
@@ -147,6 +199,13 @@ function fieldValue(field: FieldSnapshot | null, withHighlight = false): ChangeV
     field.value.kind === 'TEXT'
       ? field.value.text
       : field.value.people.map((entry) => ({ ...entry }))
-  const kept = { fieldId: field.id, kind: field.value.kind, name: field.name, value }
+  const kept = {
+    fieldId: field.id,
+    kind: field.value.kind,
+    name: field.name,
+    value,
+    ...(field.value.kind === 'PEOPLE' &&
+      visibilityOf(field.value) === 'ALL' && { personalNotesVisibility: 'ALL' }),
+  }
   return withHighlight ? { ...kept, highlight: field.highlight } : kept
 }

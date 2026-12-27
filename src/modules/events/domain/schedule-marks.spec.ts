@@ -107,9 +107,9 @@ describe('markSchedule', () => {
           kind: 'PEOPLE',
           name: 'Carro 1',
           value: [
-            { userId: 2, name: 'Matias' },
-            { userId: 3, name: 'Jacque' },
-            { name: 'Seu Raimundo' },
+            { userId: 2, name: 'Matias', personalNote: null },
+            { userId: 3, name: 'Jacque', personalNote: null },
+            { name: 'Seu Raimundo', personalNote: null },
           ],
         },
         after: null,
@@ -166,7 +166,15 @@ describe('markSchedule', () => {
       when: null,
       place: null,
       state: 'PUBLISHED',
-      fields: [{ id: 7, kind: 'PEOPLE', name: 'Carro', value: [{ userId: 3, name: 'Jacque' }] }],
+      fields: [
+        {
+          id: 7,
+          kind: 'PEOPLE',
+          name: 'Carro',
+          value: [{ userId: 3, name: 'Jacque', personalNote: null }],
+          personalNotesVisibility: 'PRIVATE',
+        },
+      ],
     })
     expect(marked.removed[2]?.when?.timezone).toBe('America/Belem')
     expect(marked.timeline.flatMap((day) => day.items).map((item) => item.id)).toEqual([10])

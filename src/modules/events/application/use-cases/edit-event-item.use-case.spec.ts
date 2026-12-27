@@ -327,6 +327,51 @@ describe('EditEventItemUseCase', () => {
       expect(changeLog.ofEvent(eventId)).toEqual([])
     })
 
+    describe('from Teams', () => {
+      const EDU = 5
+      const CANTORES = 10
+      const RESERVAS = 11
+
+      beforeEach(() => {
+        directory.addTeam(1, CANTORES, [BIA, EDU, ANA.id]).addTeam(1, RESERVAS, [EDU])
+      })
+
+      it('keeps who of the Teams is a Participant and the people chosen, once each, with the reach in the Change', async () => {
+        const { item } = await editItem.execute({
+          actor: ANA,
+          eventId,
+          itemId,
+          audience: { kind: 'SELECTED', teamIds: [CANTORES, RESERVAS], userIds: [ANA.id] },
+        })
+
+        const chosen = { kind: 'SELECTED', userIds: [ANA.id, BIA] }
+        expect(item.audience.toValues()).toEqual(chosen)
+        expect(changeLog.ofEvent(eventId)).toEqual([
+          expect.objectContaining({
+            attribute: 'audience',
+            before: { kind: 'ALL' },
+            after: chosen,
+            productionOnly: true,
+            reachBefore: [ANA.id, BIA, DUDA],
+            reachAfter: [ANA.id, BIA],
+          }),
+        ])
+      })
+
+      it('refuses Teams with no Participant and nobody else chosen with AUDIENCE_EMPTY, writing nothing', async () => {
+        await expect(
+          editItem.execute({
+            actor: ANA,
+            eventId,
+            itemId,
+            audience: { kind: 'SELECTED', teamIds: [RESERVAS], userIds: [] },
+          }),
+        ).rejects.toEqual(new AppError('AUDIENCE_EMPTY'))
+        expect(items.ofEvent(eventId)[0]?.audience.toValues()).toEqual({ kind: 'ALL' })
+        expect(changeLog.ofEvent(eventId)).toEqual([])
+      })
+    })
+
     it('writes nothing when the same people are chosen again', async () => {
       await editItem.execute({
         actor: ANA,

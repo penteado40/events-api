@@ -7,6 +7,8 @@ import {
   createGroup,
   createGroupMember,
   createParticipant,
+  createTeam,
+  createTeamMember,
   createUser,
   sessionTokenFor,
 } from './support/factories.js'
@@ -603,6 +605,10 @@ describe('Event items and the schedule', () => {
       const res = await patch({ audience: { kind: 'SELECTED', userIds: [] } })
 
       expect(res.status).toBe(400)
+      // The published app reads this path to point at "Quem vê".
+      expect(res.body.error.details).toEqual([
+        expect.objectContaining({ path: 'audience.userIds' }),
+      ])
       const row = await testPrisma().eventItem.findUniqueOrThrow({ where: { id: itemId } })
       expect(row.audienceKind).toBe('ALL')
     })
@@ -611,6 +617,72 @@ describe('Event items and the schedule', () => {
       expect((await patch({ audience: { kind: 'TEAMS' } })).status).toBe(400)
       expect((await patch({ audience: { kind: 'SELECTED' } })).status).toBe(400)
       expect((await patch({ audience: { kind: 'ALL', userIds: [viewerId] } })).status).toBe(400)
+    })
+
+    describe('from Teams', () => {
+      let groupId: number
+      let outsiderId: number
+
+      /** A Group member who does not go to the Event. */
+      beforeEach(async () => {
+        const event = await testPrisma().event.findUniqueOrThrow({ where: { id: eventId } })
+        groupId = event.groupId
+        outsiderId = (await createUser()).id
+        await createGroupMember({ groupId, userId: outsiderId, role: 'VIEWER' })
+      })
+
+      async function team(name: string, ...userIds: number[]) {
+        const { id } = await createTeam({ groupId, name })
+        for (const userId of userIds) await createTeamMember({ groupId, teamId: id, userId })
+        return id
+      }
+
+      it('keeps only the people, those of the Teams who go and those chosen, whatever the Team becomes later', async () => {
+        const cantores = await team('Cantores', otherViewerId, outsiderId)
+
+        const res = await patch({
+          audience: { kind: 'SELECTED', teamIds: [cantores], userIds: [ownerId] },
+        })
+        await createTeamMember({ groupId, teamId: cantores, userId: viewerId })
+        await testPrisma().teamMember.deleteMany({
+          where: { teamId: cantores, userId: otherViewerId },
+        })
+
+        expect(res.status).toBe(200)
+        expect(res.body.data.audience).toEqual({
+          kind: 'SELECTED',
+          userIds: [ownerId, otherViewerId].sort((a, b) => a - b),
+        })
+        expect(await itemsSeenBy(otherViewerToken)).toEqual([itemId])
+        expect(await itemsSeenBy(viewerToken)).toEqual([])
+      })
+
+      it('answers 400 AUDIENCE_EMPTY to Teams nobody of whom goes, keeping the Audience', async () => {
+        await patch({ audience: { kind: 'SELECTED', userIds: [otherViewerId] } })
+        const reservas = await team('Reservas', outsiderId)
+
+        const res = await patch({
+          audience: { kind: 'SELECTED', teamIds: [reservas], userIds: [] },
+        })
+
+        expect(res.status).toBe(400)
+        expect(res.body).toEqual(errorOf('AUDIENCE_EMPTY'))
+        expect(await itemsSeenBy(viewerToken)).toEqual([])
+        expect(await itemsSeenBy(otherViewerToken)).toEqual([itemId])
+      })
+
+      it('answers 404 to a Team of another Group, writing nothing', async () => {
+        const foreign = await createTeam({ groupId: (await createGroup()).id })
+
+        const res = await patch({
+          name: 'Van 2',
+          audience: { kind: 'SELECTED', teamIds: [foreign.id], userIds: [viewerId] },
+        })
+
+        expect(res.status).toBe(404)
+        const row = await testPrisma().eventItem.findUniqueOrThrow({ where: { id: itemId } })
+        expect(row).toMatchObject({ name: 'Van 1', audienceKind: 'ALL' })
+      })
     })
 
     it('answers 403 to a Viewer choosing the Audience', async () => {

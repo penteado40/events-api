@@ -3,7 +3,7 @@ import { LocalDate } from '../../../../shared/domain/local-date.vo.js'
 import { LocalTime } from '../../../../shared/domain/local-time.vo.js'
 import {
   EventItemAudience,
-  type EventItemAudienceValues,
+  type EventItemAudienceChoice,
 } from '../../domain/event-item-audience.vo.js'
 import { eventItemChanges } from '../../domain/event-item-changes.js'
 import { peopleInFields } from '../../domain/field.entity.js'
@@ -26,8 +26,8 @@ export interface EditEventItemInput {
   time?: string | null
   /** The whole place, replaced at once; null clears it. */
   place?: EventItemPlaceInput | null
-  /** The whole Audience, replaced at once: "Todos", or the people chosen among the Participants. */
-  audience?: EventItemAudienceValues
+  /** The whole Audience, replaced at once: "Todos", or Teams and people chosen among the Participants. */
+  audience?: EventItemAudienceChoice
   /** The item in or out of the Summary. */
   highlight?: boolean
 }
@@ -39,7 +39,9 @@ export type EditEventItemOutput = EventItemView
  * time, the place, the Audience or the Highlight of an Event item. A field left out stays as
  * it is, null clears it; what is left must keep the time only with a date.
  * The Audience is "Todos" or people chosen only among the Participants of the
- * Event, read under its lock: anyone else is NOT_A_PARTICIPANT. A Cancelled
+ * Event, read under its lock: anyone else is NOT_A_PARTICIPANT. Teams of the
+ * Group (else NOT_FOUND) are a shortcut: who of them is a Participant now is
+ * copied, and the Teams are not kept; if that leaves no one, AUDIENCE_EMPTY. A Cancelled
  * Event is frozen: EVENT_CANCELLED; and so is a Cancelled item:
  * EVENT_ITEM_CANCELLED (EventItem.edit).
  *
@@ -65,7 +67,6 @@ export class EditEventItemUseCase {
       date: keepClearOr(input.date, LocalDate.create),
       time: keepClearOr(input.time, LocalTime.create),
       place: keepClearOr(input.place, EventItemPlace.create),
-      audience: input.audience === undefined ? undefined : EventItemAudience.create(input.audience),
       highlight: input.highlight,
     }
 
@@ -78,10 +79,10 @@ export class EditEventItemUseCase {
         eventId: event.id,
         itemId: input.itemId,
       })
-      // The Participants are held with the Event: one taken off meanwhile is not chosen.
-      edit.audience?.assertWithin(reach.participants)
+      const audience =
+        input.audience && (await this.chosenAudience(input.audience, groupId, reach.participants))
       const before = item.snapshot()
-      item.edit(edit, stamp)
+      item.edit({ ...edit, audience }, stamp)
       const changes = eventItemChanges(before, item.snapshot(), reach, peopleInFields(fields))
       if (changes.length > 0) {
         await this.deps.items.save(item)
@@ -89,6 +90,25 @@ export class EditEventItemUseCase {
       }
       return itemViewOf(item, event.period.timezone.value)
     })
+  }
+
+  /**
+   * Under the locks of lockEventItem: the Group's holds its Teams (ADR-0014),
+   * so none is changed or deleted halfway through the copy, and the Event's
+   * holds the Participants, so one taken off meanwhile is not chosen.
+   */
+  private async chosenAudience(
+    choice: EventItemAudienceChoice,
+    groupId: number,
+    participants: readonly number[],
+  ): Promise<EventItemAudience> {
+    if (choice.kind === 'ALL') return EventItemAudience.all()
+    const inTeams = choice.teamIds?.length
+      ? await this.deps.directory.teamMembers(groupId, choice.teamIds)
+      : []
+    if (!inTeams) throw new AppError('NOT_FOUND')
+    const teamMemberIds = inTeams.map((m) => m.userId)
+    return EventItemAudience.chosenAmong({ userIds: choice.userIds, teamMemberIds }, participants)
   }
 }
 

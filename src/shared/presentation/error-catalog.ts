@@ -69,6 +69,10 @@ export const ERROR_CATALOG: Record<ErrorCode, CatalogEntry> = {
     status: 409,
     message: 'Só os Participants do Event podem ser escolhidos no Audience.',
   },
+  AUDIENCE_EMPTY: {
+    status: 400,
+    message: 'Ninguém dos Teams escolhidos vai ao Event: escolha quem vê o item, ou "Todos".',
+  },
   FIELD_ORDER_INCOMPLETE: {
     status: 409,
     message: 'A nova ordem precisa trazer todos os Fields do Event item, como estão agora.',

@@ -152,6 +152,10 @@ const scheduleItemJsonSchema = z.object({
     example: 'PUBLISHED',
   }),
   highlight: itemHighlightSchema,
+  audience: audienceSchema.optional().meta({
+    description: `Só para o Super admin e os Owners. Para um Viewer o campo não vem: ausente quer dizer "não informado", nunca "Todos". ${AUDIENCE_DESCRIPTION} Quem está num Field de pessoas do item também o vê, mesmo fora de userIds.`,
+    example: { kind: 'SELECTED', userIds: [2, 3] },
+  }),
   fields: z
     .array(fieldJsonSchema)
     .meta({ description: 'Os Fields do Event item, na ordem da produção.' }),
@@ -249,11 +253,13 @@ const markedScheduleItemJsonSchema = scheduleItemJsonSchema.extend({
 export type MarkedScheduleItemJson = z.infer<typeof markedScheduleItemJsonSchema>
 
 /** An Event item that stopped reaching the person since their Last seen, as they last saw it. */
-const removedItemJsonSchema = scheduleItemJsonSchema.omit({ highlight: true }).extend({
-  fields: z
-    .array(removedFieldJsonSchema)
-    .meta({ description: 'Os Fields do item como a pessoa os viu por último.' }),
-})
+const removedItemJsonSchema = scheduleItemJsonSchema
+  .omit({ highlight: true, audience: true })
+  .extend({
+    fields: z
+      .array(removedFieldJsonSchema)
+      .meta({ description: 'Os Fields do item como a pessoa os viu por último.' }),
+  })
 
 export type RemovedItemJson = z.infer<typeof removedItemJsonSchema>
 

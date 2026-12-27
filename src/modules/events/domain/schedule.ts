@@ -1,3 +1,4 @@
+import type { EventItemAudienceValues } from './event-item-audience.vo.js'
 import type { EventItemPlaceValues } from './event-item-place.vo.js'
 import type { EventItemSnapshot, EventItemState } from './event-item.entity.js'
 import { byOrderOfTheProduction } from './event-item-order.js'
@@ -64,6 +65,8 @@ export interface ScheduleItem {
   state: EventItemState
   /** Whether the item itself is in Highlight (it goes to the Summary). */
   highlight: boolean
+  /** Whom it reaches, for the production only: absent, never "Todos", for anyone else. */
+  audience?: EventItemAudienceValues
   /** Its Fields, in the order of the production. */
   fields: ScheduleField[]
 }
@@ -92,6 +95,8 @@ export interface ScheduleSource {
   fields: readonly FieldSnapshot[]
   /** The names of the people in the people Fields, by User id. */
   names: ReadonlyMap<number, string>
+  /** Whether each item brings its Audience: only for the production, so not unless asked. */
+  showAudience?: boolean
 }
 
 /**
@@ -134,6 +139,7 @@ export function assembleSchedule(source: ScheduleSource): Schedule {
       place: item.place === null ? null : { ...item.place },
       state: item.state,
       highlight: item.highlight,
+      ...(source.showAudience && { audience: item.audience }),
       fields: fieldsByItem.get(item.id) ?? [],
     }
     if (shown.when === null) {

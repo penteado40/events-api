@@ -272,6 +272,75 @@ describe('Event items and the schedule', () => {
       expect(await itemsSeenBy(ownerToken)).toEqual([itemId])
     })
 
+    describe('in the schedule', () => {
+      const as = (token: string) => ({
+        get: async () => {
+          const res = await t.http().get(scheduleUrl()).auth(token, { type: 'bearer' })
+          expect(res.status).toBe(200)
+          return res.body.data
+        },
+        post: async (path: string, body = {}) => {
+          const res = await t
+            .http()
+            .post(`/api/v1/events/${eventId}${path}`)
+            .auth(token, { type: 'bearer' })
+            .send(body)
+          expect(res.status, JSON.stringify(res.body)).toBeLessThan(300)
+          return res.body.data
+        },
+      })
+      const chosen = () => ({ kind: 'SELECTED', userIds: [viewerId, otherViewerId] })
+
+      /** The Van 1 chosen for both Viewers and in Highlight, beside one for "Todos" with no date. */
+      beforeEach(async () => {
+        expect((await patch({ audience: chosen(), highlight: true })).status).toBe(200)
+        const { id } = await as(ownerToken).post('/items', { name: 'O que levar' })
+        await as(ownerToken).post(`/items/${id}/publish`)
+      })
+
+      it('gives the Owner and the Super admin the Audience of each item, as the PATCH does', async () => {
+        for (const token of [ownerToken, adminToken]) {
+          const { generalInfo, timeline, summary } = await as(token).get()
+          expect(generalInfo[0].audience).toEqual({ kind: 'ALL' })
+          expect(timeline[0].items[0].audience).toEqual(chosen())
+          expect(summary[0].audience).toEqual(chosen())
+        }
+      })
+
+      it('gives it in the schedule the reorder answers, only the production reorders', async () => {
+        const { generalInfo } = await as(ownerToken).get()
+        const res = await t
+          .http()
+          .put(`${itemsUrl()}/order`)
+          .auth(ownerToken, { type: 'bearer' })
+          .send({ itemIds: generalInfo.map((i: { id: number }) => i.id) })
+
+        expect(res.status).toBe(200)
+        expect(res.body.data.timeline[0].items[0].audience).toEqual(chosen())
+      })
+
+      it('never gives a Viewer the Audience: not in the items, the Summary, the marks nor the removed', async () => {
+        const { seenUpTo } = await as(viewerToken).get()
+        await as(viewerToken).post('/last-seen', { seenUpTo })
+        // Still reached, with a mark of the time; the Audience changed too.
+        expect(
+          (await patch({ time: '11:00', audience: { kind: 'SELECTED', userIds: [viewerId] } }))
+            .status,
+        ).toBe(200)
+
+        const reached = await as(viewerToken).get()
+        expect(reached.generalInfo).toHaveLength(1)
+        expect(reached.timeline[0].items[0].marks).toHaveLength(1)
+        expect(reached.summary).toHaveLength(1)
+        expect(JSON.stringify(reached)).not.toMatch(/audience|userId/i)
+
+        await patch({ audience: { kind: 'SELECTED', userIds: [otherViewerId] } })
+        const left = await as(viewerToken).get()
+        expect(left.removed).toHaveLength(1)
+        expect(JSON.stringify(left)).not.toMatch(/audience|userId/i)
+      })
+    })
+
     it('records the change of the Audience as a Change only the production sees, with the reach of before and of after', async () => {
       await patch({ audience: { kind: 'SELECTED', userIds: [otherViewerId] } })
       await patch({ audience: { kind: 'ALL' } })
@@ -1161,6 +1230,7 @@ describe('Event items and the schedule', () => {
         place: { name: 'Aeroporto de Guarulhos', address: null, timezone: 'America/Sao_Paulo' },
         state: 'PUBLISHED',
         highlight: false,
+        audience: { kind: 'ALL' },
         fields: [],
         marks: [],
         isNew: false,

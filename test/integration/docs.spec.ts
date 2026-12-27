@@ -113,6 +113,26 @@ describe('docs with DOCS_ENABLED=true', () => {
       expect(codesOf('409')).toEqual(['EVENT_ITEM_ORDER_INCOMPLETE', 'EVENT_CANCELLED'])
     })
 
+    it('documents the Audience in the schedule as optional, and never in the removed', () => {
+      const { operation } = operationsOf(doc).find(
+        ({ key }) => key === 'GET /api/v1/events/{id}/schedule',
+      )!
+      const response = operation.responses['200'] as ResponseObject
+      const body = resolve(doc, response.content!['application/json']!.schema!)
+      const schedule = resolve(doc, body.properties!.data!)
+      const itemOf = (list: string) =>
+        resolve(doc, resolve(doc, schedule.properties![list]!).items!)
+      const day = itemOf('timeline')
+      const timelineItem = resolve(doc, resolve(doc, day.properties!.items!).items!)
+
+      for (const item of [itemOf('generalInfo'), timelineItem, itemOf('summary')]) {
+        expect(item.properties).toHaveProperty('audience')
+        expect(item.required).not.toContain('audience')
+      }
+      expect(itemOf('removed').properties).toHaveProperty('state')
+      expect(itemOf('removed').properties).not.toHaveProperty('audience')
+    })
+
     // Any Group member reads the list, so no 403: only the 404 that hides the Event.
     it('documents the errors the list of Participants answers', () => {
       const operation = (

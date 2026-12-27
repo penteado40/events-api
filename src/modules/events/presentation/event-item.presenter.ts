@@ -64,6 +64,7 @@ function scheduleItemJson(item: ScheduleItem): ScheduleItemJson {
     place: item.place,
     state: item.state,
     highlight: item.highlight,
+    ...(item.audience && { audience: item.audience }),
     fields: item.fields.map(FieldPresenter.scheduleToJson),
   }
 }

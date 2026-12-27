@@ -2,6 +2,7 @@ import type { ChangeValue, NewChange } from './change.js'
 import { eventStateBefore } from './event-changes.js'
 import { type EventStanding, isReleased } from './event-item-reach.js'
 import type { EventPeriodValues } from './event-period.vo.js'
+import { keptFieldAsSeenBy, visibilityAfter } from './field-changes.js'
 import { firstParticipantChange } from './participant-changes.js'
 
 /**
@@ -48,6 +49,9 @@ export interface NetChange {
  * changed in between (an Owner from a Viewer, or the other way) there is no
  * telling what they saw with the other one, so nothing is given: better a mark
  * missing until they open the Event again than a value they never saw.
+ * Of the Personal notes, each value brings only those the person sees
+ * (keptFieldAsSeenBy), before it is compared: a note of someone else, private,
+ * that changed is no difference, so nothing tells that it did.
  * An item created, removed, or that starts or stops reaching the person is
  * in reachDifference; where and when of the Event are in eventNetDifference.
  */
@@ -72,7 +76,18 @@ export function netDifference(
     const first = net.get(key)
     net.set(key, { eventItemId, attribute, fieldId, before: first ? first.before : before, after })
   }
-  return [...net.values()].filter(({ before, after }) => !sameValue(before, after))
+  const visibility = visibilityAfter(changes)
+  return [...net.values()]
+    .map((change) => {
+      if (change.fieldId === null) return change
+      const now = visibility.get(change.fieldId) ?? 'PRIVATE'
+      return {
+        ...change,
+        before: keptFieldAsSeenBy(change.before, person, now),
+        after: keptFieldAsSeenBy(change.after, person, now),
+      }
+    })
+    .filter(({ before, after }) => !sameValue(before, after))
 }
 
 /** What changed for a person in where (the place) or when (the period, whole) of the Event. */

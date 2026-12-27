@@ -28,7 +28,9 @@ export interface NewChange {
    * Audience (before and after `{ kind: 'ALL' }` or `{ kind: 'SELECTED',
    * userIds }`; only the production sees it), `field` for a Field created,
    * edited or removed (before and after `{ fieldId, kind, name, value }`, null
-   * where it does not exist; a creation's after also has the `highlight` the
+   * where it does not exist, and in a people Field the Personal notes in the
+   * entries and `personalNotesVisibility` when it is ALL: keptFieldAsSeenBy
+   * takes out those a person does not see; a creation's after also has the `highlight` the
    * Field is born with), `fieldOrder` for a new order of its Fields (the
    * ids before and after; only the production sees it), `fieldHighlight` for a
    * Field put in Highlight or taken out of it (before and after `{ fieldId,

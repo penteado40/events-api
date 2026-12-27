@@ -231,9 +231,10 @@ describe('GetScheduleUseCase', () => {
           name: 'Carro 1 - EC',
           highlight: false,
           value: [
-            { userId: MATIAS_ID, name: 'Matias' },
-            { userId: ANA.id, name: 'Ana' },
+            { userId: MATIAS_ID, name: 'Matias', personalNote: null },
+            { userId: ANA.id, name: 'Ana', personalNote: null },
           ],
+          personalNotesVisibility: 'PRIVATE',
         },
       ])
     })

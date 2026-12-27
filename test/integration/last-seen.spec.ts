@@ -200,9 +200,16 @@ describe('Last seen', () => {
       before: {
         kind: 'PEOPLE',
         name: 'Carro 1',
-        value: [{ userId: viewerId, name: 'Vera' }, { name: 'Seu Raimundo' }],
+        value: [
+          { userId: viewerId, name: 'Vera', personalNote: null },
+          { name: 'Seu Raimundo', personalNote: null },
+        ],
       },
-      after: { kind: 'PEOPLE', name: 'Carro 1', value: [{ userId: ownerId, name: 'Olga' }] },
+      after: {
+        kind: 'PEOPLE',
+        name: 'Carro 1',
+        value: [{ userId: ownerId, name: 'Olga', personalNote: null }],
+      },
     }
     expect(await marksOf()).toEqual([
       carMark,
@@ -754,7 +761,11 @@ describe('Last seen', () => {
                 id: car.id,
                 kind: 'PEOPLE',
                 name: 'Carro 1',
-                value: [{ userId: viewerId, name: 'Vera' }, { name: 'Seu Raimundo' }],
+                value: [
+                  { userId: viewerId, name: 'Vera', personalNote: null },
+                  { name: 'Seu Raimundo', personalNote: null },
+                ],
+                personalNotesVisibility: 'PRIVATE',
               },
             ],
           }),
@@ -878,7 +889,8 @@ describe('Last seen', () => {
               id: car.id,
               kind: 'PEOPLE',
               name: 'Carro',
-              value: [{ userId: viewerId, name: 'Vera' }],
+              value: [{ userId: viewerId, name: 'Vera', personalNote: null }],
+              personalNotesVisibility: 'PRIVATE',
             },
           ],
         }),
@@ -901,7 +913,11 @@ describe('Last seen', () => {
           attribute: 'field',
           fieldId: car.id,
           before: null,
-          after: { kind: 'PEOPLE', name: 'Carro', value: [{ userId: viewerId, name: 'Vera' }] },
+          after: {
+            kind: 'PEOPLE',
+            name: 'Carro',
+            value: [{ userId: viewerId, name: 'Vera', personalNote: null }],
+          },
         },
       ])
     })

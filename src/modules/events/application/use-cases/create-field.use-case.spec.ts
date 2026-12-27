@@ -179,9 +179,10 @@ describe('CreateFieldUseCase', () => {
         name: 'Carro 1 - EC',
         highlight: false,
         value: [
-          { userId: MATIAS_ID, name: 'Matias' },
-          { userId: JACQUE_ID, name: 'Jacque' },
+          { userId: MATIAS_ID, name: 'Matias', personalNote: null },
+          { userId: JACQUE_ID, name: 'Jacque', personalNote: null },
         ],
+        personalNotesVisibility: 'PRIVATE',
       })
     })
 
@@ -269,8 +270,8 @@ describe('CreateFieldUseCase', () => {
         people: [{ userId: MATIAS_ID }, { name: 'Seu Raimundo (motorista)' }],
       })
       expect(shown.value).toEqual([
-        { userId: MATIAS_ID, name: 'Matias' },
-        { name: 'Seu Raimundo (motorista)' },
+        { userId: MATIAS_ID, name: 'Matias', personalNote: null },
+        { name: 'Seu Raimundo (motorista)', personalNote: null },
       ])
     })
 

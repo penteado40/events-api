@@ -266,10 +266,11 @@ describe('assembleSchedule', () => {
         name: 'Carro 1 - EC',
         highlight: true,
         value: [
-          { userId: 7, name: 'Matias' },
-          { name: 'Seu Raimundo' },
-          { userId: 3, name: 'Jacque' },
+          { userId: 7, name: 'Matias', personalNote: null },
+          { name: 'Seu Raimundo', personalNote: null },
+          { userId: 3, name: 'Jacque', personalNote: null },
         ],
+        personalNotesVisibility: 'PRIVATE',
       },
     ])
   })

@@ -67,7 +67,7 @@ Cada onda só depende de tasks de ondas anteriores. Dentro de uma onda, as tasks
 | 17 | PROJ-201 | Field de pessoas com Users, que entram no Audience pelo Field | 198 |
 | 17 | PROJ-202 | Last seen: riscado no card e no cabeçalho (onde e quando), `seenUpTo` e rota de marcar | 198 |
 | 18 | PROJ-203 | Nome solto num Field de pessoas | 201 |
-| 18 | PROJ-204 | Personal note com a visibilidade escolhida no Field (o fantasma do 207 terá de filtrar as notas privadas) | 201 |
+| 18 | PROJ-204 | Personal note com a visibilidade escolhida no Field | 201 |
 | 18 | PROJ-205 | Quem saiu do Event aparece marcado como fora nos Fields de pessoas | 190, 201 |
 | 18 | PROJ-206 | Telefone das pessoas na leitura da programação | 178, 201 |
 | 18 | PROJ-207 | Last seen: selo de novo e item fantasma (publicar só depois da parte do app do 202: o app da `main` já mostra os dois assim que a API os envia) | 197, 202 |

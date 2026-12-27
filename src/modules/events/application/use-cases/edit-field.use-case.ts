@@ -4,7 +4,8 @@ import {
   FieldName,
   FieldPeople,
   FieldText,
-  type PersonEntry,
+  type PersonalNotesVisibility,
+  type PersonInput,
   usersIn,
 } from '../../domain/field.entity.js'
 import type { ActingUser } from '../actor.js'
@@ -22,9 +23,12 @@ export interface EditFieldInput {
   value?: string
   /**
    * The new people of a PEOPLE Field, Users and loose names, the whole list,
-   * in its new order.
+   * in its new order. A Personal note left out stays as it is for who is
+   * already in the Field; null takes it away (PersonInput).
    */
-  people?: PersonEntry[]
+  people?: PersonInput[]
+  /** Who sees the Personal notes of a PEOPLE Field. */
+  personalNotesVisibility?: PersonalNotesVisibility
   /** Whether the Field is in Highlight: in the Summary. */
   highlight?: boolean
 }
@@ -55,6 +59,7 @@ export class EditFieldUseCase {
       name: input.name === undefined ? undefined : FieldName.create(input.name),
       text: input.value === undefined ? undefined : FieldText.create(input.value),
       people: input.people === undefined ? undefined : FieldPeople.create(input.people),
+      personalNotesVisibility: input.personalNotesVisibility,
       highlight: input.highlight,
     }
     const stamp = { by: input.actor.id, at: this.deps.clock.now() }

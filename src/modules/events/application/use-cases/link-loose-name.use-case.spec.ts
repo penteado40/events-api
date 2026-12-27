@@ -127,6 +127,31 @@ describe('LinkLooseNameUseCase', () => {
     expect(changes()).toHaveLength(1)
   })
 
+  it('takes the Personal note of the name to the User, joined to theirs where they had one, and who sees it stays', async () => {
+    const loose = { name: NAME, personalNote: 'chega às 6h' }
+    const own = (personalNote: string) => ({ userId: RAIMUNDO, personalNote })
+    await arranged.addPeopleField('Carro 1', [loose], 'ALL')
+    await arranged.addPeopleField('Carro 2', [loose, RAIMUNDO])
+    await arranged.addPeopleField('Carro 3', [loose, own('dirigindo')])
+    await arranged.addPeopleField('Carro 4', [loose, own('chega às 6h')])
+    await arranged.addPeopleField('Carro 5', [NAME, own('dirigindo')])
+    await arranged.addPeopleField('Carro 6', [loose, own('dirigindo\nchega às 6h')])
+    const twoLines = 'Voo 1\nAssento 3'
+    await arranged.addPeopleField('Voo', [{ name: NAME, personalNote: twoLines }, own(twoLines)])
+
+    const linked = await link()
+
+    expect(linked.map(({ field }) => field.value)).toEqual([
+      { kind: 'PEOPLE', people: [own('chega às 6h')], personalNotesVisibility: 'ALL' },
+      { kind: 'PEOPLE', people: [own('chega às 6h')] },
+      { kind: 'PEOPLE', people: [own('dirigindo\nchega às 6h')] },
+      { kind: 'PEOPLE', people: [own('chega às 6h')] },
+      { kind: 'PEOPLE', people: [own('dirigindo')] },
+      { kind: 'PEOPLE', people: [own('dirigindo\nchega às 6h')] },
+      { kind: 'PEOPLE', people: [own(twoLines)] },
+    ])
+  })
+
   it('links in a Draft without reaching the User, and in a Cancelled item reaching them', async () => {
     const draftId = await anotherItem('DRAFT')
     const cancelledId = await anotherItem('CANCELLED')

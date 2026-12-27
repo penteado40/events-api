@@ -2,7 +2,7 @@ import type { ChangeValue } from './change.js'
 import type { EventItemPlaceValues } from './event-item-place.vo.js'
 import type { EventItemState } from './event-item.entity.js'
 import type { KeptField } from './field-changes.js'
-import { usersIn } from './field.entity.js'
+import { type PersonalNotesVisibility, usersIn } from './field.entity.js'
 import type { NetChange } from './net-difference.js'
 import type { ReachDifference } from './reach-difference.js'
 import {
@@ -51,11 +51,21 @@ export type MarkedItem = ScheduleItem & {
  * An Event item that stopped reaching the person since their Last seen, as
  * they last saw it (CONTEXT.md, Last seen). It never goes to the Summary, so
  * it says nothing of the Highlight, whose Changes only the production sees,
- * nor of the Audience, for the same reason.
+ * nor of the Audience, for the same reason. Of the Personal notes, a people
+ * Field has only those the person saw and may still see (ReachDifference).
  */
 export type RemovedItem = Omit<ScheduleItem, 'highlight' | 'audience' | 'fields'> & {
-  fields: ({ id: number } & MarkedField)[]
+  fields: RemovedField[]
 }
+
+export type RemovedField = { id: number; name: string } & (
+  | { kind: 'TEXT'; value: string }
+  | {
+      kind: 'PEOPLE'
+      value: FieldPerson[]
+      personalNotesVisibility: PersonalNotesVisibility
+    }
+)
 
 export interface MarkedSchedule {
   generalInfo: MarkedItem[]

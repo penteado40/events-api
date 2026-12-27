@@ -2,7 +2,13 @@ import type { EventItemAudienceValues } from './event-item-audience.vo.js'
 import type { EventItemPlaceValues } from './event-item-place.vo.js'
 import type { EventItemSnapshot, EventItemState } from './event-item.entity.js'
 import { byOrderOfTheProduction } from './event-item-order.js'
-import { type FieldSnapshot, isUserEntry, type PersonEntry } from './field.entity.js'
+import {
+  type FieldSnapshot,
+  isUserEntry,
+  type PersonalNotesVisibility,
+  type PersonEntry,
+  visibilityOf,
+} from './field.entity.js'
 import { assembleSummary, type SummaryCard } from './summary.js'
 
 /** When an Event item starts, as it travels: never converted, in the zone of its place (ADR-0016). */
@@ -14,24 +20,35 @@ export interface EventItemWhen {
 
 /**
  * A person of a people Field as the schedule shows them: a User, who they
- * are, by name; or a loose name, the name only, with no phone and no User.
+ * are, by name; or a loose name, the name only, with no phone and no User;
+ * each with their Personal note, null when there is none or when who reads
+ * does not see it, with nothing to tell one from the other.
  */
-export type FieldPerson = { userId: number; name: string } | { name: string }
+export type FieldPerson = ({ userId: number; name: string } | { name: string }) & {
+  personalNote: string | null
+}
 
 /**
  * A Field as the schedule shows it: its type, name and value, the text of a
  * text Field or the people of a people Field, by name, in their order, and
- * whether it is in Highlight (it goes to the Summary).
+ * whether it is in Highlight (it goes to the Summary). A people Field also
+ * says who sees its Personal notes.
  */
 export type ScheduleField = { id: number; name: string; highlight: boolean } & (
-  { kind: 'TEXT'; value: string } | { kind: 'PEOPLE'; value: FieldPerson[] }
+  | { kind: 'TEXT'; value: string }
+  | {
+      kind: 'PEOPLE'
+      value: FieldPerson[]
+      personalNotesVisibility: PersonalNotesVisibility
+    }
 )
 
 /**
  * A Field as it is shown, with the names of the people in it (the names
  * given, by User id); a loose name shows as written. A User is never deleted
  * (ADR-0013), so a person always has a name; one missing is left out, never
- * shown without it.
+ * shown without it. It shows every Personal note the Field given has: take out
+ * first those the person does not see (fieldAsSeenBy).
  */
 export function showField(field: FieldSnapshot, names: ReadonlyMap<number, string>): ScheduleField {
   const shown = { id: field.id, name: field.name, highlight: field.highlight }
@@ -40,6 +57,7 @@ export function showField(field: FieldSnapshot, names: ReadonlyMap<number, strin
     ...shown,
     kind: 'PEOPLE',
     value: showPeople(field.value.people, names),
+    personalNotesVisibility: visibilityOf(field.value),
   }
 }
 
@@ -49,9 +67,10 @@ export function showPeople(
   names: ReadonlyMap<number, string>,
 ): FieldPerson[] {
   return people.flatMap((entry): FieldPerson[] => {
-    if (!isUserEntry(entry)) return [{ name: entry.name }]
+    const personalNote = entry.personalNote ?? null
+    if (!isUserEntry(entry)) return [{ name: entry.name, personalNote }]
     const name = names.get(entry.userId)
-    return name === undefined ? [] : [{ userId: entry.userId, name }]
+    return name === undefined ? [] : [{ userId: entry.userId, name, personalNote }]
   })
 }
 
@@ -86,8 +105,8 @@ export interface Schedule {
 
 /**
  * What the schedule is assembled from: the Event's default zone, its items
- * and their Fields, in any order, and the names of the people in them. A
- * Field of an item not given is left out.
+ * and their Fields, in any order, as who reads sees them (fieldAsSeenBy), and
+ * the names of the people in them. A Field of an item not given is left out.
  */
 export interface ScheduleSource {
   timezone: string

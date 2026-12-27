@@ -27,7 +27,9 @@ export type LinkLooseNameOutput = FieldView[]
  * linked (NOT_A_PARTICIPANT), and a name in no Field of the Event is
  * NOT_FOUND. A Cancelled Event is frozen: EVENT_CANCELLED. In an Event that
  * is not, a Cancelled item is linked too: the name goes in the whole Event,
- * or it would come back when the item is uncancelled.
+ * or it would come back when the item is uncancelled. The Personal note of
+ * the name goes to the User, who then sees it even when private; where both
+ * had one that do not fit in one, PERSONAL_NOTES_TOO_LONG and nothing is linked.
  *
  * Every Field and its Change are written in one unit of work (amendment of
  * ADR-0010): all of them or none. Each Change has the reach before and after

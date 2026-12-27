@@ -15,7 +15,12 @@ export const FieldPresenter = {
 
   /** A Field as the schedule shows it. */
   scheduleToJson(field: ScheduleField): FieldJson {
-    const value = field.kind === 'TEXT' ? field.value : field.value.map((p) => ({ ...p }))
-    return { id: field.id, kind: field.kind, name: field.name, highlight: field.highlight, value }
+    const shown = { id: field.id, kind: field.kind, name: field.name, highlight: field.highlight }
+    if (field.kind === 'TEXT') return { ...shown, value: field.value }
+    return {
+      ...shown,
+      value: field.value.map((p) => ({ ...p })),
+      personalNotesVisibility: field.personalNotesVisibility,
+    }
   },
 }

@@ -5,7 +5,8 @@ import {
   type FieldKind,
   FieldName,
   FieldPeople,
-  type PersonEntry,
+  type PersonalNotesVisibility,
+  type PersonInput,
   FieldText,
   type FieldValue,
   peopleValue,
@@ -27,9 +28,11 @@ export interface CreateFieldInput {
   value?: string
   /**
    * The people of a PEOPLE Field, Users and loose names, in order; it may be
-   * empty. Only for PEOPLE.
+   * empty, each with a Personal note or none. Only for PEOPLE.
    */
-  people?: PersonEntry[]
+  people?: PersonInput[]
+  /** Who sees the Personal notes; PRIVATE when left out. Only for PEOPLE. */
+  personalNotesVisibility?: PersonalNotesVisibility
   /** Whether the Field is born in Highlight, so in the Summary; out of it when left out. */
   highlight?: boolean
 }
@@ -96,7 +99,11 @@ export class CreateFieldUseCase {
 /** The value of the new Field, of its own type only: the other type's value is VALIDATION_ERROR. */
 function newValue(input: CreateFieldInput): { value: FieldValue; people: FieldPeople | null } {
   if (input.kind === 'TEXT') {
-    if (input.value === undefined || input.people !== undefined) {
+    if (
+      input.value === undefined ||
+      input.people !== undefined ||
+      input.personalNotesVisibility !== undefined
+    ) {
       throw new AppError('VALIDATION_ERROR')
     }
     return { value: textValue(FieldText.create(input.value)), people: null }
@@ -105,5 +112,5 @@ function newValue(input: CreateFieldInput): { value: FieldValue; people: FieldPe
     throw new AppError('VALIDATION_ERROR')
   }
   const people = FieldPeople.create(input.people)
-  return { value: peopleValue(people), people }
+  return { value: peopleValue(people, input.personalNotesVisibility), people }
 }

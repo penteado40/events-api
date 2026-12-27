@@ -201,7 +201,31 @@ describe('reachDifference', () => {
       expect(ghosts.fields[0]?.value).toEqual({
         kind: 'PEOPLE',
         people: [{ userId: ANA }, { userId: BIA }],
+        personalNotesVisibility: 'PRIVATE',
       })
+    })
+
+    it('gives in it only the Personal notes they saw and may still see', () => {
+      const car = (visibility: 'PRIVATE' | 'ALL') => ({
+        fieldId: 1,
+        kind: 'PEOPLE',
+        name: 'Carro',
+        value: [
+          { userId: ANA, personalNote: 'dela' },
+          { userId: BIA, personalNote: 'de outra' },
+        ],
+        ...(visibility === 'ALL' && { personalNotesVisibility: 'ALL' }),
+      })
+      const removed = change('item', KEPT, null)
+      const notesIn = (since: NewChange[], then: 'PRIVATE' | 'ALL') =>
+        ghostsOf(NO_ITEMS, since, [change('field', null, car(then))]).fields.map(({ value }) =>
+          value.kind === 'PEOPLE' ? value.people.map((entry) => entry.personalNote) : null,
+        )
+      const madePrivate = change('field', car('ALL'), car('PRIVATE'))
+
+      expect(notesIn([removed], 'PRIVATE')).toEqual([['dela', undefined]])
+      expect(notesIn([removed], 'ALL')).toEqual([['dela', 'de outra']])
+      expect(notesIn([madePrivate, removed], 'ALL')).toEqual([['dela', undefined]])
     })
 
     it('tells every item they saw when they leave the Participants, "Todos" or in a Field alone', () => {

@@ -155,10 +155,16 @@ export class EventsController {
   @ApiOperation({
     summary: 'Vincular um nome solto a um User em todo o Event',
     description:
-      'O Super admin ou um Owner do Group do Event troca um nome solto por um Participant em todos os Fields de pessoas do Event que têm exatamente aquele nome, também nos Event items em Draft e nos Cancelled; responde os Fields trocados. A pessoa entra no lugar do nome; no Field em que ela já está, o nome só sai. Tudo numa transação: cada Field trocado vira uma Change do Event item dele no Change log, e a pessoa passa a ver os itens em que estava como nome solto (os em Draft, só depois de publicados). Um User que não é Participant: 409 NOT_A_PARTICIPANT; um nome que não está em nenhum Field do Event: 404. Um Event Cancelled está congelado: 409 EVENT_CANCELLED. Quanto a quem chama: quem não é Group member do Group recebe 404; um Viewer, 403.',
+      'O Super admin ou um Owner do Group do Event troca um nome solto por um Participant em todos os Fields de pessoas do Event que têm exatamente aquele nome, também nos Event items em Draft e nos Cancelled; responde os Fields trocados. A pessoa entra no lugar do nome; no Field em que ela já está, o nome só sai. A Personal note do nome solto passa para a pessoa, que então a vê mesmo com PRIVATE; se ela já tinha uma no mesmo Field, as duas ficam na dela, uma por linha, e se juntas passam de 500 caracteres, 409 PERSONAL_NOTES_TOO_LONG e nada é vinculado. Tudo numa transação: cada Field trocado vira uma Change do Event item dele no Change log, e a pessoa passa a ver os itens em que estava como nome solto (os em Draft, só depois de publicados). Um User que não é Participant: 409 NOT_A_PARTICIPANT; um nome que não está em nenhum Field do Event: 404. Um Event Cancelled está congelado: 409 EVENT_CANCELLED. Quanto a quem chama: quem não é Group member do Group recebe 404; um Viewer, 403.',
   })
   @ApiOkResponse({ type: FieldsResponseDto })
-  @ApiErrors('NOT_A_PARTICIPANT', 'EVENT_CANCELLED', 'FORBIDDEN', 'NOT_FOUND')
+  @ApiErrors(
+    'NOT_A_PARTICIPANT',
+    'PERSONAL_NOTES_TOO_LONG',
+    'EVENT_CANCELLED',
+    'FORBIDDEN',
+    'NOT_FOUND',
+  )
   async linkLooseName(
     @CurrentUser() actor: User,
     @Param('id', ParseIdPipe) eventId: number,

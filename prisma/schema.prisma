@@ -39,6 +39,12 @@ enum FieldKind {
   PEOPLE // People: in event_item_field_people, in order
 }
 
+// Who sees the Personal notes of a people Field, besides the production.
+enum PersonalNotesVisibility {
+  PRIVATE // Only the person each is of; the note of a loose name, no one else
+  ALL // Everyone the Event item reaches
+}
+
 enum EventItemAudienceKind {
   ALL // "Todos": follows the list of Participants
   SELECTED // The people chosen, in event_item_audience_members
@@ -333,19 +339,21 @@ model EventItem {
 // keeps its value in its own column or table (TEXT in textValue), so a new
 // type comes with its own and never migrates the Fields there are.
 model EventItemField {
-  id          Int       @id @default(autoincrement())
-  eventItemId Int
-  kind        FieldKind
-  name        String
-  textValue   String? // The value of a TEXT Field; may be empty
-  position    Int // Order of the production among the item's Fields. Last on create
-  highlight   Boolean   @default(false) // In Highlight: the Field goes to the Summary
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  createdById Int? // Author (ADR-0013)
-  updatedById Int?
-  createdBy   User?     @relation("EventItemFieldCreated", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedBy   User?     @relation("EventItemFieldUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
+  id                      Int                     @id @default(autoincrement())
+  eventItemId             Int
+  kind                    FieldKind
+  name                    String
+  textValue               String? // The value of a TEXT Field; may be empty
+  position                Int // Order of the production among the item's Fields. Last on create
+  highlight               Boolean                 @default(false) // In Highlight: the Field goes to the Summary
+  // Only of a PEOPLE Field; PRIVATE, and never shown, on a TEXT one
+  personalNotesVisibility PersonalNotesVisibility @default(PRIVATE)
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+  createdById             Int? // Author (ADR-0013)
+  updatedById             Int?
+  createdBy               User?                   @relation("EventItemFieldCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy               User?                   @relation("EventItemFieldUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
 
   eventItem EventItem              @relation(fields: [eventItemId], references: [id], onDelete: Cascade)
   people    EventItemFieldPerson[]
@@ -362,17 +370,18 @@ model EventItemField {
 // lower(name)) lives only in the migration: Prisma cannot model expression
 // indexes.
 model EventItemFieldPerson {
-  id          Int      @id @default(autoincrement())
-  fieldId     Int
-  userId      Int? // A User; null for a loose name
-  name        String? // A loose name, trimmed; null for a User
-  position    Int // Order in the Field, from 1
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  createdById Int? // Author (ADR-0013)
-  updatedById Int?
-  createdBy   User?    @relation("EventItemFieldPersonCreated", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedBy   User?    @relation("EventItemFieldPersonUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
+  id           Int      @id @default(autoincrement())
+  fieldId      Int
+  userId       Int? // A User; null for a loose name
+  name         String? // A loose name, trimmed; null for a User
+  personalNote String? // Trimmed, never blank; null when there is none
+  position     Int // Order in the Field, from 1
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  createdById  Int? // Author (ADR-0013)
+  updatedById  Int?
+  createdBy    User?    @relation("EventItemFieldPersonCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy    User?    @relation("EventItemFieldPersonUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
 
   field EventItemField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
   user  User?          @relation("EventItemFieldPersonUser", fields: [userId], references: [id], onDelete: Restrict)

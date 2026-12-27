@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppError } from '../../../../shared/domain/app-error.js'
+import type { PersonInput } from '../../domain/field.entity.js'
 import { ANA, SUPER_ADMIN } from '../testing/events-fixtures.js'
 import { arrangeFieldWrites } from '../testing/field-writes-fixture.js'
 import { EditFieldUseCase } from './edit-field.use-case.js'
@@ -22,7 +23,8 @@ describe('EditFieldUseCase', () => {
     change: {
       name?: string
       value?: string
-      people?: ({ userId: number } | { name: string })[]
+      people?: PersonInput[]
+      personalNotesVisibility?: 'PRIVATE' | 'ALL'
       highlight?: boolean
     },
     actor = ANA,
@@ -190,16 +192,15 @@ describe('EditFieldUseCase', () => {
     })
 
     const users = (...ids: number[]) => ids.map((userId) => ({ userId }))
-    const editCar = (people: ({ userId: number } | { name: string })[]) =>
-      edit({ people }, ANA, carId)
+    const editCar = (people: PersonInput[]) => edit({ people }, ANA, carId)
 
     it('puts people in, in the new order, and answers them by name', async () => {
       const { field, shown } = await editCar(users(JACQUE_ID, MATIAS_ID))
 
       expect(field.value).toEqual({ kind: 'PEOPLE', people: users(JACQUE_ID, MATIAS_ID) })
       expect(shown.value).toEqual([
-        { userId: JACQUE_ID, name: 'Jacque' },
-        { userId: MATIAS_ID, name: 'Matias' },
+        { userId: JACQUE_ID, name: 'Jacque', personalNote: null },
+        { userId: MATIAS_ID, name: 'Matias', personalNote: null },
       ])
     })
 
@@ -274,7 +275,10 @@ describe('EditFieldUseCase', () => {
     it('puts a loose name in, records it as a Change, and leaves the reach as the Users make it', async () => {
       const { shown } = await editCar([{ userId: MATIAS_ID }, { name: 'Seu Raimundo' }])
 
-      expect(shown.value).toEqual([{ userId: MATIAS_ID, name: 'Matias' }, { name: 'Seu Raimundo' }])
+      expect(shown.value).toEqual([
+        { userId: MATIAS_ID, name: 'Matias', personalNote: null },
+        { name: 'Seu Raimundo', personalNote: null },
+      ])
       expect(arranged.deps.changeLog.ofEvent(arranged.eventId)).toEqual([
         expect.objectContaining({
           attribute: 'field',
@@ -289,6 +293,67 @@ describe('EditFieldUseCase', () => {
           reachAfter: [ANA.id, MATIAS_ID],
         }),
       ])
+    })
+
+    it('keeps the Personal notes and who sees them when the people come with none, and null takes one away', async () => {
+      const note = (personalNote: string | null) => ({ personalNote })
+      await edit(
+        {
+          people: [
+            { userId: MATIAS_ID, ...note(' dirigindo ') },
+            { name: 'Raimundo', ...note('chega às 6h') },
+          ],
+          personalNotesVisibility: 'ALL',
+        },
+        ANA,
+        carId,
+      )
+
+      // As an app that does not know the notes: the whole list, in another order, with one more.
+      const kept = await editCar([
+        { name: 'raimundo' },
+        { userId: JACQUE_ID },
+        { userId: MATIAS_ID },
+      ])
+
+      expect(kept.shown).toMatchObject({
+        personalNotesVisibility: 'ALL',
+        value: [note('chega às 6h'), note(null), note('dirigindo')],
+      })
+      const cleared = await editCar([
+        { name: 'raimundo', ...note(null) },
+        { userId: MATIAS_ID, ...note('  ') },
+      ])
+      expect(cleared.shown.value).toMatchObject([note(null), note(null)])
+    })
+
+    it('records a note alone, and who sees the notes alone, as a Change each, and nothing when the same', async () => {
+      const withNote = [{ userId: MATIAS_ID, personalNote: 'dirigindo' }]
+      await editCar(withNote)
+      await editCar(withNote)
+      await edit({ personalNotesVisibility: 'ALL' }, ANA, carId)
+      await edit({ personalNotesVisibility: 'ALL' }, ANA, carId)
+
+      const kept = { fieldId: carId, kind: 'PEOPLE', name: 'Carro 1 - EC' }
+      const written = arranged.deps.changeLog.ofEvent(arranged.eventId)
+      expect(written.map(({ before, after }) => [before, after])).toEqual([
+        [
+          { ...kept, value: users(MATIAS_ID) },
+          { ...kept, value: withNote },
+        ],
+        [
+          { ...kept, value: withNote },
+          { ...kept, value: withNote, personalNotesVisibility: 'ALL' },
+        ],
+      ])
+    })
+
+    it('refuses a note over 500 characters, and who sees the notes of a text Field', async () => {
+      const long = [{ userId: MATIAS_ID, personalNote: 'x'.repeat(501) }]
+      await expect(editCar(long)).rejects.toEqual(new AppError('VALIDATION_ERROR'))
+      await expect(edit({ personalNotesVisibility: 'ALL' })).rejects.toEqual(
+        new AppError('VALIDATION_ERROR'),
+      )
     })
 
     it('renames and takes out a loose name, each a Change that leaves the reach as it is', async () => {

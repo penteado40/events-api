@@ -213,7 +213,7 @@ export class EventsController {
   @ApiOperation({
     summary: 'Cancelar um Event',
     description:
-      'O Super admin ou um Owner do Group do Event cancela um Event em Draft ou publicado: ele continua visível, com o estado CANCELLED, e fica congelado (nenhuma escrita nele nem nos Event items dele) até ser descancelado. A mudança de estado vira uma Change no Change log, gravada junto com o cancelamento. Um Event já Cancelled: 409 EVENT_CANCELLED. Quem não é Group member do Group recebe 404; um Viewer, 403.',
+      'O Super admin ou um Owner do Group do Event cancela um Event em Draft ou publicado: ele continua visível, com o estado CANCELLED, e fica congelado (a produção não escreve nele nem nos Event items dele) até ser descancelado; quem sai do Group ainda sai dos Participants dele. A mudança de estado vira uma Change no Change log, gravada junto com o cancelamento. Um Event já Cancelled: 409 EVENT_CANCELLED. Quem não é Group member do Group recebe 404; um Viewer, 403.',
   })
   @ApiOkResponse({ type: EventResponseDto })
   @ApiErrors('EVENT_CANCELLED', 'FORBIDDEN', 'NOT_FOUND')

@@ -63,7 +63,8 @@ export interface EventSnapshot {
  * several days. It holds only where (a place, with its default zone) and when
  * (the period); everything else is an Event item. A Finished event is not a
  * state: it is derived from the period and stays editable. A Cancelled Event
- * is frozen: no write in it nor in its Event items until it is uncancelled.
+ * is frozen: no write in it nor in its Event items until it is uncancelled,
+ * but for who leaves the Group, who leaves its Participants too.
  */
 export class Event {
   private constructor(private readonly props: EventProps) {}
@@ -181,7 +182,8 @@ export class Event {
   /**
    * Refuses a write in the Event or in any of its Event items while it is
    * Cancelled (EVENT_CANCELLED): it is frozen until uncancelled. Only
-   * `uncancel()` writes in a Cancelled Event.
+   * `uncancel()` writes in a Cancelled Event, and what follows from someone
+   * leaving the Group (OnGroupMemberRemovedHandler), which no one asks of it.
    */
   assertWritable(): void {
     if (this.isCancelled) throw new AppError('EVENT_CANCELLED')

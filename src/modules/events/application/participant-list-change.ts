@@ -16,7 +16,8 @@ import { requireEventsEditor } from './event-access.js'
 import type { GroupDirectory } from './ports/group-directory.js'
 
 /**
- * What every adjustment of the list of Participants (add, remove) works with.
+ * What every adjustment of the list of Participants works with: add, remove,
+ * and the exit of who is out of the Group (OnGroupMemberRemovedHandler).
  * One bundle, so a new collaborator of these writes is added here and in its
  * one provider in the module. An abstract class, so it is its own injection token.
  */

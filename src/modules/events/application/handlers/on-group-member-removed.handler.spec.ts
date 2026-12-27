@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FixedClock } from '../../../../shared/application/testing/fixed-clock.js'
 import { InMemoryUnitOfWork } from '../../../../shared/application/testing/in-memory-unit-of-work.js'
 import type { GroupMemberRemoved } from '../../../groups/index.js'
@@ -166,6 +166,19 @@ describe('OnGroupMemberRemovedHandler (events)', () => {
 
     expect(await participants.findByEvent(event.id)).toEqual([ANA.id, DUDA])
     expect((await events.findById(event.id))!.state).toBe('CANCELLED')
+  })
+
+  it('goes on to the other Events when one fails, and lets the failure reach the publisher', async () => {
+    const failing = await eventOn('2026-12-01', '2026-12-02')
+    const next = await eventOn('2026-12-03', '2026-12-04')
+    vi.spyOn(events, 'lockById').mockRejectedValueOnce(new Error('lock timeout'))
+
+    await expect(handler.handle(biaLeft())).rejects.toMatchObject({
+      errors: [new Error('lock timeout')],
+    })
+
+    expect(await participants.findByEvent(failing.id)).toContain(BIA)
+    expect(await participants.findByEvent(next.id)).toEqual([ANA.id, DUDA])
   })
 
   it('changes nothing the second time', async () => {

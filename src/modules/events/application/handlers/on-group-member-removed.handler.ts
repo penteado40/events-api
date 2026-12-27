@@ -12,7 +12,8 @@ import type { ParticipantWriteDeps } from '../participant-list-change.js'
  *
  * Runs after the response, best effort (ADR-0010): each Event in a unit of
  * work of its own, the exit with its Changes, so a lost delivery loses both,
- * never one of them. Running again changes nothing. Under the Group's lock,
+ * never one of them. One that fails does not hold the others: the failures go
+ * to the publisher at the end, which logs them. Running again changes nothing. Under the Group's lock,
  * who is back in the Group by then is left alone: the production may already
  * have put them on the list again.
  */
@@ -21,8 +22,17 @@ export class OnGroupMemberRemovedHandler {
 
   async handle(removed: GroupMemberRemoved): Promise<void> {
     const goesTo = await this.deps.participants.findByUser(removed.userId)
+    const failures: unknown[] = []
     for (const { groupId, eventId } of goesTo) {
-      if (groupId === removed.groupId) await this.leave(eventId, removed)
+      if (groupId !== removed.groupId) continue
+      try {
+        await this.leave(eventId, removed)
+      } catch (error) {
+        failures.push(error)
+      }
+    }
+    if (failures.length > 0) {
+      throw new AggregateError(failures, 'Some Events kept who left the Group as a Participant')
     }
   }
 

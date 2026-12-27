@@ -186,7 +186,7 @@ function audienceFrom(
       audience = after as EventItemAudienceValues
     }
     if (attribute === 'participant' && after === null && audience.kind === 'SELECTED') {
-      const userIds: number[] = audience.userIds.filter((id) => id !== before)
+      const userIds: number[] = audience.userIds.filter((userId) => userId !== before)
       audience = { kind: 'SELECTED', userIds }
     }
   }

@@ -171,23 +171,26 @@ function deletedItem(
  * born, or what its last Change says, less whoever left the Participants
  * since. Until PROJ-258 an exit took the person off the Audiences chosen with
  * no Change of the items, and coming back does not put them on again. A list
- * of no one is "Todos" (PROJ-260), those the migration put back included.
+ * everyone on left is a list of no one (PROJ-362). One the migration of
+ * PROJ-260 put back at "Todos", with no Change, reads as of no one too: there
+ * is no telling them apart, and a ghost not shown is better than one of an
+ * item the person never saw.
  */
 function audienceFrom(
   eventItemId: number,
   changes: readonly ChangeStep[],
 ): EventItemAudienceValues {
-  let chosen: number[] = []
+  let audience: EventItemAudienceValues = { kind: 'ALL' }
   for (const { eventItemId: id, attribute, before, after } of changes) {
     if (id === eventItemId && attribute === 'audience') {
-      const audience = after as EventItemAudienceValues
-      chosen = audience.kind === 'SELECTED' ? audience.userIds : []
+      audience = after as EventItemAudienceValues
     }
-    if (attribute === 'participant' && after === null) {
-      chosen = chosen.filter((userId) => userId !== before)
+    if (attribute === 'participant' && after === null && audience.kind === 'SELECTED') {
+      const userIds: number[] = audience.userIds.filter((id) => id !== before)
+      audience = { kind: 'SELECTED', userIds }
     }
   }
-  return chosen.length === 0 ? { kind: 'ALL' } : { kind: 'SELECTED', userIds: chosen }
+  return audience
 }
 
 /** The Fields of an item, in the order of the production, from its Changes since it was created. */

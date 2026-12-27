@@ -55,7 +55,7 @@ const itemPlaceSchema = z
   })
 
 const AUDIENCE_DESCRIPTION =
-  'Quem o Event item alcança: "Todos" (ALL), que acompanha a lista de Participants, ou uma lista de pessoas escolhidas (SELECTED), que não muda sozinha; quem deixa de ser Participant sai dela, e se era a última pessoa o Audience volta para "Todos". A produção sempre vê o item.'
+  'Quem o Event item alcança: "Todos" (ALL), que acompanha a lista de Participants, ou uma lista de pessoas escolhidas (SELECTED), que não muda sozinha; quem deixa de ser Participant sai dela, e se era a última pessoa a lista fica vazia, nunca "Todos": além da produção, só vê o item quem está num Field de pessoas dele, até um Owner escolher de novo. A produção sempre vê o item.'
 
 const allAudienceSchema = z.strictObject({ kind: z.literal('ALL') })
 
@@ -65,13 +65,11 @@ const audienceSchema = z
     allAudienceSchema,
     z.strictObject({
       kind: z.literal('SELECTED'),
-      userIds: z
-        .array(z.number().int().positive())
-        .min(1)
-        .meta({
-          description: 'Os User ids das pessoas escolhidas, cada uma uma vez, em ordem crescente.',
-          example: [2, 3],
-        }),
+      userIds: z.array(z.number().int().positive()).meta({
+        description:
+          'Os User ids das pessoas escolhidas, cada uma uma vez, em ordem crescente. Vazio quando a última escolhida saiu dos Participants: ninguém foi escolhido desde então.',
+        example: [2, 3],
+      }),
     }),
   ])
   .meta({ description: AUDIENCE_DESCRIPTION, example: { kind: 'SELECTED', userIds: [2, 3] } })

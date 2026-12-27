@@ -22,7 +22,8 @@ export type EventItemAudienceChoice =
  * by itself. The order of choosing does not matter: the ids are kept once
  * each, in ascending order, so two lists of the same people are equal. A new
  * choice goes through chosenAmong, against the Participants held under the
- * Event's lock; who leaves the Participants leaves the list.
+ * Event's lock; who leaves the Participants leaves the list, which only then
+ * may be of no one.
  */
 export class EventItemAudience {
   private constructor(private readonly values: EventItemAudienceValues) {}
@@ -80,13 +81,13 @@ export class EventItemAudience {
 
   /**
    * The Audience once the User left the Participants: "Todos" stays as it is,
-   * a list loses them, and a list whose last one left is "Todos" again, since
-   * a list of no one is not an Audience (CONTEXT.md).
+   * a list loses them, and a list whose last one left is a list of no one,
+   * never "Todos": only the production sees the item, and whoever is in its
+   * people Fields, until an Owner chooses again (CONTEXT.md).
    */
   without(userId: number): EventItemAudience {
     if (!this.userIds.includes(userId)) return this
-    const rest = this.userIds.filter((id) => id !== userId)
-    return rest.length === 0 ? EventItemAudience.all() : EventItemAudience.selected(rest)
+    return EventItemAudience.selected(this.userIds.filter((id) => id !== userId))
   }
 
   toValues(): EventItemAudienceValues {

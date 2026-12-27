@@ -26,8 +26,8 @@ export interface RemoveParticipantInput {
  * Audiences chosen of the Event's items, in the same unit of work: the people
  * chosen are always Participants. Each item whose Audience loses them, a
  * Cancelled one included, is stamped and gets its own Change of the Audience,
- * only for the production: the last one chosen leaving puts it back at
- * "Todos", which reaches people the exit says nothing about. The Fields of
+ * only for the production: the last one chosen leaving leaves a list of no
+ * one, never "Todos", so the item opens to nobody. The Fields of
  * people are not touched: who leaves stays in them (CONTEXT.md, Participant).
  */
 export class RemoveParticipantUseCase {

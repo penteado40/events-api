@@ -21,7 +21,7 @@ Um Event ou Event item que a produção ainda não liberou. Um Event nasce em Dr
 _Avoid_: oculto, privado, pendente
 
 **Cancelled** (cancelado):
-Um Event ou Event item que não vai mais acontecer, mas continua visível com o selo de cancelado e congelado até a produção descancelá-lo, o que o devolve ao estado anterior. Um Event pode ser cancelado em Draft (a data dele já era visível); um Event item, só depois de publicado (um Draft que não vai acontecer é apagado). Ocupar a data com outro compromisso é criar um Event novo, e o cancelado fica ao lado.
+Um Event ou Event item que não vai mais acontecer, mas continua visível com o selo de cancelado e congelado até a produção descancelá-lo, o que o devolve ao estado anterior. A única exceção ao congelamento do Event é a saída do Group: quem sai ou é removido do Group deixa de ser Participant também do Event Cancelled que ainda não acabou; a produção não tira ninguém dele à mão. Um Event pode ser cancelado em Draft (a data dele já era visível); um Event item, só depois de publicado (um Draft que não vai acontecer é apagado). Ocupar a data com outro compromisso é criar um Event novo, e o cancelado fica ao lado.
 _Avoid_: excluído, removido, adiado
 
 **Finished event** (evento finalizado):

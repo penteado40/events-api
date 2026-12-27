@@ -44,7 +44,7 @@ export interface GetScheduleOutput {
  * The production (an Owner, or the Super admin) sees every item; a Viewer,
  * only the published and Cancelled ones of a published Event they are a
  * Participant of, and so an empty schedule otherwise: where and when are the
- * Event's own.
+ * Event's own. Only the production gets the Audience of each item.
  *
  * Each item is marked with what changed in it since the Last seen of who
  * reads, by the net difference; with no Last seen, nothing is. One that started
@@ -93,7 +93,13 @@ export class GetScheduleUseCase {
       ...peopleInFields(reach.stopped.fields),
     ])
     const names = await namesOf([...people], this.users)
-    const schedule = assembleSchedule({ timezone: data.timezone, items, fields, names })
+    const schedule = assembleSchedule({
+      timezone: data.timezone,
+      items,
+      fields,
+      names,
+      showAudience: standing.production,
+    })
     return {
       schedule: markSchedule(schedule, net, reach, names),
       marks: eventNetDifference(changes, person),

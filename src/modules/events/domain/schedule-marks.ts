@@ -50,9 +50,10 @@ export type MarkedItem = ScheduleItem & {
 /**
  * An Event item that stopped reaching the person since their Last seen, as
  * they last saw it (CONTEXT.md, Last seen). It never goes to the Summary, so
- * it says nothing of the Highlight, whose Changes only the production sees.
+ * it says nothing of the Highlight, whose Changes only the production sees,
+ * nor of the Audience, for the same reason.
  */
-export type RemovedItem = Omit<ScheduleItem, 'highlight' | 'fields'> & {
+export type RemovedItem = Omit<ScheduleItem, 'highlight' | 'audience' | 'fields'> & {
   fields: ({ id: number } & MarkedField)[]
 }
 

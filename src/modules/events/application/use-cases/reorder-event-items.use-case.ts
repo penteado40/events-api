@@ -85,6 +85,12 @@ export class ReorderEventItemsUseCase {
     })
     // The names come from identity, after the write: the schedule of the production, every item.
     const names = await namesOf(peopleInFields(fields), this.users)
-    return assembleSchedule({ timezone: event.period.timezone.value, items, fields, names })
+    return assembleSchedule({
+      timezone: event.period.timezone.value,
+      items,
+      fields,
+      names,
+      showAudience: true,
+    })
   }
 }

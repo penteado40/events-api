@@ -54,7 +54,7 @@ describe('ReorderEventItemsUseCase', () => {
       items,
       new InMemoryParticipantRepository(events),
     ).load(eventId, ANA.id)
-    return assembleSchedule({ ...data!, names: new Map() })
+    return assembleSchedule({ ...data!, names: new Map(), showAudience: true })
   }
 
   beforeEach(async () => {
